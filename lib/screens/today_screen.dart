@@ -6,6 +6,7 @@ import '../data/zones.dart';
 import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
 import '../services/solat_repository.dart';
+import '../services/widget_sync.dart';
 import '../services/zone_store.dart';
 import 'zone_picker_screen.dart';
 
@@ -102,6 +103,7 @@ class _TodayScreenState extends State<TodayScreen> {
         _days = days;
         _info = info;
       });
+      await WidgetSync.push(zone, days); // keep the home screen widget in step
     } catch (e) {
       if (mounted) {
         setState(() => _error = 'Tidak dapat muat turun waktu solat.\n$e');

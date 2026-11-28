@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget colours, light mode. Dark mode versions are in values-night/. -->
+<resources>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_text">#1B1C1C</color>
+    <color name="widget_text_dim">#5F6368</color>
+    <color name="widget_accent">#00796B</color>
+    <color name="widget_highlight">#3300796B</color>
+</resources>

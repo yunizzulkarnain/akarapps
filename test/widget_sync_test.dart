@@ -1,0 +1,45 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:solat/models/prayer_day.dart';
+import 'package:solat/services/widget_sync.dart';
+
+PrayerDay day(int d) => PrayerDay.fromJson({
+  'date': '2026-11-${d.toString().padLeft(2, '0')}',
+  'hijri': '1448-05-21',
+  'imsak': '05:38',
+  'fajr': '05:48',
+  'syuruk': '06:55',
+  'dhuhr': '13:00',
+  'asr': '16:20',
+  'maghrib': '18:58',
+  'isha': '20:09',
+});
+
+void main() {
+  test('widget JSON has only today onward, with the fields Kotlin reads', () {
+    final j = jsonDecode(
+      WidgetSync.buildJson('SGR01', [
+        day(27),
+        day(28),
+        day(29),
+      ], DateTime(2026, 11, 28, 10)),
+    );
+    expect(j['zone'], 'SGR01');
+    final days = j['days'] as List;
+    expect(days.map((d) => d['date']), ['2026-11-28', '2026-11-29']);
+    for (final k in [
+      'date',
+      'hijriText',
+      'fajr',
+      'dhuhr',
+      'asr',
+      'maghrib',
+      'isha',
+    ]) {
+      expect(days.first[k], isA<String>(), reason: k);
+    }
+    expect(days.first['hijriText'], '21 Jamadilawal 1448');
+    expect(days.first['asr'], '16:20');
+  });
+}

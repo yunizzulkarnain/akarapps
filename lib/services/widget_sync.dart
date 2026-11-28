@@ -1,0 +1,55 @@
+import 'dart:convert';
+
+import 'package:home_widget/home_widget.dart';
+
+import '../logic/next_prayer.dart';
+import '../models/prayer_day.dart';
+
+/// Sends solat times to the home screen widget.
+///
+/// The widget (android/.../SolatWidgetProvider.kt) reads the JSON saved here
+/// and works out the next prayer by itself, so it stays correct even when
+/// the app is closed.
+class WidgetSync {
+  static const provider = 'com.akarapps.solat.SolatWidgetProvider';
+
+  /// Saves today and the coming days, redraws the widget, and asks Android to
+  /// redraw it again at every prayer time and every midnight.
+  /// Never throws: a widget problem must not break the app.
+  static Future<void> push(String zone, List<PrayerDay> days) async {
+    try {
+      await HomeWidget.saveWidgetData<String>(
+        'solat_json',
+        buildJson(zone, days, DateTime.now()),
+      );
+      await HomeWidget.updateWidget(qualifiedAndroidName: provider);
+
+      final now = DateTime.now();
+      final times = <DateTime>[
+        for (final d in days) ...[
+          ...d.fivePrayers.values,
+          d.date.add(const Duration(days: 1)), // midnight after this day
+        ],
+      ].where((t) => t.isAfter(now)).toList()..sort();
+      await HomeWidget.scheduleWidgetUpdates(
+        times,
+        qualifiedAndroidName: provider,
+      );
+    } catch (_) {
+      // No widget support (e.g. in tests): ignore.
+    }
+  }
+
+  /// The JSON the widget reads. Only days from today onward are included.
+  static String buildJson(String zone, List<PrayerDay> days, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    return jsonEncode({
+      'zone': zone,
+      'days': [
+        for (final d in days)
+          if (!d.date.isBefore(today))
+            {...d.toJson(), 'hijriText': hijriText(d.hijri)},
+      ],
+    });
+  }
+}
