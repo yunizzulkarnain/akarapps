@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models/prayer_day.dart';
-import 'services/solat_service.dart';
+import 'services/solat_repository.dart';
 
 void main() => runApp(const SolatApp());
 
@@ -18,7 +18,7 @@ class SolatApp extends StatelessWidget {
   }
 }
 
-/// Temporary screen for Day 1 step 2: fetches this month for SGR01 and shows today.
+/// Temporary test screen: loads this month for SGR01 (cache first) and shows today.
 /// Replaced by the real Today screen in step 5.
 class TestScreen extends StatefulWidget {
   const TestScreen({super.key});
@@ -28,7 +28,8 @@ class TestScreen extends StatefulWidget {
 }
 
 class _TestScreenState extends State<TestScreen> {
-  late Future<List<PrayerDay>> _month;
+  late Future<MonthResult> _month;
+  final _repo = SolatRepository();
 
   @override
   void initState() {
@@ -36,16 +37,17 @@ class _TestScreenState extends State<TestScreen> {
     _load();
   }
 
-  void _load() {
+  /// [force] = true downloads again; if offline it falls back to the saved copy.
+  void _load({bool force = false}) {
     final now = DateTime.now();
-    _month = SolatService().fetchMonth('SGR01', now.year, now.month);
+    _month = _repo.getMonth('SGR01', now.year, now.month, forceRefresh: force);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Solat — SGR01 (test)')),
-      body: FutureBuilder<List<PrayerDay>>(
+      body: FutureBuilder<MonthResult>(
         future: _month,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
@@ -57,14 +59,17 @@ class _TestScreenState extends State<TestScreen> {
               child: Text('Error: ${snap.error}'),
             );
           }
-          final days = snap.data!;
-          final today = days[DateTime.now().day - 1];
+          final result = snap.data!;
+          final days = result.days;
+          final PrayerDay today = days[DateTime.now().day - 1];
           final j = today.toJson();
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Text('${j['date']}  •  Hijri ${j['hijri']}'),
-              Text('Fetched ${days.length} days'),
+              Text('${days.length} days • '
+                  '${result.fromCache ? 'from phone storage' : 'downloaded now'} • '
+                  'saved ${result.savedAt.toString().substring(0, 16)}'),
               const Divider(),
               for (final k in ['imsak', 'fajr', 'syuruk', 'dhuhr', 'asr', 'maghrib', 'isha'])
                 ListTile(title: Text(k), trailing: Text(j[k] as String)),
@@ -73,7 +78,7 @@ class _TestScreenState extends State<TestScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => setState(_load),
+        onPressed: () => setState(() => _load(force: true)),
         child: const Icon(Icons.refresh),
       ),
     );
