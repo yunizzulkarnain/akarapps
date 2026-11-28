@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -20,12 +21,13 @@ import java.util.Locale
  * The Flutter app does the hard work (download, cache) and saves a JSON
  * string under "solat_json" with today's and the coming days' times.
  * This class only reads that JSON, finds the next prayer, and fills the layout.
- * Default size 5x1 uses solat_widget_row.xml; 2+ rows high uses solat_widget.xml.
+ * Default size 5x1 (solat_widget_row.xml) highlights the current prayer period.
+ * 2+ rows high (solat_widget.xml) shows the next prayer with a countdown.
  *
  * JSON shape (written by lib/services/widget_sync.dart):
  * { "zone": "SGR01",
- *   "days": [ { "date": "2026-11-28", "hijriText": "18 Jamadilawal 1448",
- *               "fajr": "05:48", "dhuhr": "13:00", "asr": "16:20",
+ *   "days": [ { "date": "2026-11-28", "hijriText": "18 Jamadilakhir 1448",
+ *               "fajr": "05:48", "syuruk": "06:55", "dhuhr": "13:00", "asr": "16:20",
  *               "maghrib": "18:58", "isha": "20:09" }, ... ] }
  */
 class SolatWidgetProvider : HomeWidgetProvider() {
@@ -35,8 +37,6 @@ class SolatWidgetProvider : HomeWidgetProvider() {
     private val names = listOf("Subuh", "Zohor", "Asar", "Maghrib", "Isyak")
     private val timeIds = listOf(R.id.time_0, R.id.time_1, R.id.time_2, R.id.time_3, R.id.time_4)
     private val cellIds = listOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
-    // Per-cell countdowns, only in the 1-row layout.
-    private val cdIds = listOf(R.id.cd_0, R.id.cd_1, R.id.cd_2, R.id.cd_3, R.id.cd_4)
 
     // Called on each update (app push, scheduled time, every 30 min).
     override fun onUpdate(
@@ -89,67 +89,88 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             val json = JSONObject(data.getString("solat_json", null) ?: return noData(views, compact))
             val days = json.getJSONArray("days")
             val now = System.currentTimeMillis()
-            // 1. Find the next prayer after now. After Isyak this is tomorrow's
-            //    Subuh, so the widget then shows tomorrow's times.
-            var day: JSONObject? = null // the day the next prayer is on
-            var nextIndex = -1 // 0 = Subuh ... 4 = Isyak
-            var nextMillis = 0L
-            outer@ for (d in 0 until days.length()) {
-                val candidate = days.getJSONObject(d)
-                for (i in keys.indices) {
-                    val t = toMillis(candidate.getString("date"), candidate.getString(keys[i]))
-                    if (t > now) {
-                        day = candidate
-                        nextIndex = i
-                        nextMillis = t
-                        break@outer
-                    }
-                }
-            }
-            // No future prayer in the saved data: it is out of date, app must refresh.
-            if (day == null) return noData(views, compact)
-
-            // 2. Fill the five times and highlight the next one.
-            for (i in keys.indices) {
-                views.setTextViewText(timeIds[i], day.getString(keys[i]))
-                val bg = if (i == nextIndex) R.drawable.widget_cell_highlight else 0
-                views.setInt(cellIds[i], "setBackgroundResource", bg)
-            }
-            views.setViewVisibility(R.id.times_row, View.VISIBLE)
-
-            // 3. Countdown. Chronometer needs a time on the "since boot" clock.
-            val base = SystemClock.elapsedRealtime() + (nextMillis - now)
-            if (compact) {
-                // Compact: small countdown under the next prayer's time only.
-                for (i in cdIds.indices) {
-                    if (i == nextIndex) {
-                        views.setChronometer(cdIds[i], base, "%s", true)
-                        views.setChronometerCountDown(cdIds[i], true)
-                        views.setViewVisibility(cdIds[i], View.VISIBLE)
-                    } else {
-                        views.setViewVisibility(cdIds[i], View.GONE)
-                    }
-                }
-                views.setViewVisibility(R.id.message, View.GONE)
-            } else {
-                // Bigger layout: header, next prayer name + time, countdown.
-                views.setTextViewText(
-                    R.id.header,
-                    json.getString("zone") + " · " + day.optString("hijriText", ""),
-                )
-                views.setTextViewText(R.id.next_name, names[nextIndex])
-                views.setTextViewText(
-                    R.id.next_time,
-                    SimpleDateFormat("HH:mm", Locale.US).format(nextMillis),
-                )
-                views.setChronometer(R.id.countdown, base, "dalam %s", true)
-                views.setChronometerCountDown(R.id.countdown, true)
-                views.setViewVisibility(R.id.countdown, View.VISIBLE)
-            }
+            val ok = if (compact) fillCompact(views, days, now) else fillLarge(views, json, days, now)
+            if (!ok) return noData(views, compact) // saved data out of date: app must refresh
         } catch (e: Exception) {
             return noData(views, compact) // bad JSON: show the fallback text, never crash
         }
         return views
+    }
+
+    /**
+     * 5x1: today's five times, with the CURRENT prayer period highlighted.
+     *  - Subuh until Syuruk, then nothing until Zohor (not a prayer time).
+     *  - Zohor until Asar, Asar until Maghrib, Maghrib until Isyak.
+     *  - Isyak until the next Subuh, so also after midnight.
+     */
+    private fun fillCompact(views: RemoteViews, days: JSONArray, now: Long): Boolean {
+        val todayText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
+        var found: JSONObject? = null
+        for (d in 0 until days.length()) {
+            if (days.getJSONObject(d).getString("date") == todayText) found = days.getJSONObject(d)
+        }
+        val today: JSONObject = found ?: return false
+
+        fun at(key: String) = toMillis(todayText, today.getString(key))
+
+        // Index of the current period: 0 = Subuh ... 4 = Isyak, -1 = none.
+        val current = when {
+            now < at("fajr") -> 4 // after midnight, before Subuh: still Isyak
+            now < at("syuruk") -> 0
+            now < at("dhuhr") -> -1 // between Syuruk and Zohor
+            now < at("asr") -> 1
+            now < at("maghrib") -> 2
+            now < at("isha") -> 3
+            else -> 4
+        }
+        for (i in keys.indices) {
+            views.setTextViewText(timeIds[i], today.getString(keys[i]))
+            val bg = if (i == current) R.drawable.widget_cell_highlight else 0
+            views.setInt(cellIds[i], "setBackgroundResource", bg)
+        }
+        views.setViewVisibility(R.id.message, View.GONE)
+        views.setViewVisibility(R.id.times_row, View.VISIBLE)
+        return true
+    }
+
+    /**
+     * 2+ rows: zone + Hijri date, the NEXT prayer with a countdown, and the five
+     * times with the next one highlighted. After Isyak it shows tomorrow.
+     */
+    private fun fillLarge(views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
+        var day: JSONObject? = null // the day the next prayer is on
+        var nextIndex = -1 // 0 = Subuh ... 4 = Isyak
+        var nextMillis = 0L
+        outer@ for (d in 0 until days.length()) {
+            val candidate = days.getJSONObject(d)
+            for (i in keys.indices) {
+                val t = toMillis(candidate.getString("date"), candidate.getString(keys[i]))
+                if (t > now) {
+                    day = candidate
+                    nextIndex = i
+                    nextMillis = t
+                    break@outer
+                }
+            }
+        }
+        if (day == null) return false
+
+        for (i in keys.indices) {
+            views.setTextViewText(timeIds[i], day.getString(keys[i]))
+            val bg = if (i == nextIndex) R.drawable.widget_cell_highlight else 0
+            views.setInt(cellIds[i], "setBackgroundResource", bg)
+        }
+        views.setViewVisibility(R.id.times_row, View.VISIBLE)
+        views.setTextViewText(R.id.header, json.getString("zone") + " · " + day.optString("hijriText", ""))
+        views.setTextViewText(R.id.next_name, names[nextIndex])
+        views.setTextViewText(R.id.next_time, SimpleDateFormat("HH:mm", Locale.US).format(nextMillis))
+
+        // Chronometer counts down by itself; it needs a time on the "since boot" clock.
+        val base = SystemClock.elapsedRealtime() + (nextMillis - now)
+        views.setChronometer(R.id.countdown, base, "dalam %s", true)
+        views.setChronometerCountDown(R.id.countdown, true)
+        views.setViewVisibility(R.id.countdown, View.VISIBLE)
+        return true
     }
 
     /** Shown before the app has saved any data, or if the data is out of date. */

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Compact widget, 5x1 (the default size): one row with today's five times.
-  The next prayer is highlighted and shows a countdown under its time.
+  The current prayer period is highlighted (e.g. Zohor from 13:04 until Asar).
   When the widget is resized taller, solat_widget.xml is used instead.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -50,14 +50,6 @@
                 android:text="--:--"
                 android:textColor="@color/widget_text"
                 android:textSize="15sp" />
-            <!-- Countdown, only shown under the next prayer. -->
-            <Chronometer
-                android:id="@+id/cd_0"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/widget_accent"
-                android:textSize="10sp"
-                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -81,14 +73,6 @@
                 android:text="--:--"
                 android:textColor="@color/widget_text"
                 android:textSize="15sp" />
-            <!-- Countdown, only shown under the next prayer. -->
-            <Chronometer
-                android:id="@+id/cd_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/widget_accent"
-                android:textSize="10sp"
-                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -112,14 +96,6 @@
                 android:text="--:--"
                 android:textColor="@color/widget_text"
                 android:textSize="15sp" />
-            <!-- Countdown, only shown under the next prayer. -->
-            <Chronometer
-                android:id="@+id/cd_2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/widget_accent"
-                android:textSize="10sp"
-                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -143,14 +119,6 @@
                 android:text="--:--"
                 android:textColor="@color/widget_text"
                 android:textSize="15sp" />
-            <!-- Countdown, only shown under the next prayer. -->
-            <Chronometer
-                android:id="@+id/cd_3"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/widget_accent"
-                android:textSize="10sp"
-                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -174,14 +142,6 @@
                 android:text="--:--"
                 android:textColor="@color/widget_text"
                 android:textSize="15sp" />
-            <!-- Countdown, only shown under the next prayer. -->
-            <Chronometer
-                android:id="@+id/cd_4"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/widget_accent"
-                android:textSize="10sp"
-                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

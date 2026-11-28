@@ -14,7 +14,7 @@ class WidgetSync {
   static const provider = 'com.akarapps.solat.SolatWidgetProvider';
 
   /// Saves today and the coming days, redraws the widget, and asks Android to
-  /// redraw it again at every prayer time and every midnight.
+  /// redraw it again at every prayer time, Syuruk and midnight.
   /// Never throws: a widget problem must not break the app.
   static Future<void> push(String zone, List<PrayerDay> days) async {
     try {
@@ -28,6 +28,7 @@ class WidgetSync {
       final times = <DateTime>[
         for (final d in days) ...[
           ...d.fivePrayers.values,
+          d.syuruk, // 5x1 widget: Subuh highlight ends at Syuruk
           d.date.add(const Duration(days: 1)), // midnight after this day
         ],
       ].where((t) => t.isAfter(now)).toList()..sort();
