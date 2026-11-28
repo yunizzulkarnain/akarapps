@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/today_screen.dart';
+import 'services/background_refresh.dart';
 
-void main() => runApp(const SolatApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  registerDailyRefresh(); // background job; no need to wait for it
+  runApp(const SolatApp());
+}
 
 class SolatApp extends StatelessWidget {
   const SolatApp({super.key});

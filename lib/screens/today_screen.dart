@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/zones.dart';
 import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
+import '../services/solat_loader.dart';
 import '../services/solat_repository.dart';
 import '../services/widget_sync.dart';
 import '../services/zone_store.dart';
@@ -71,8 +72,7 @@ class _TodayScreenState extends State<TodayScreen> {
     await _load();
   }
 
-  /// Loads this month. In the last 3 days of a month, also tries next month
-  /// so "next prayer" works after Isyak on the last day. [force] re-downloads.
+  /// Loads this month (+ next month near month end). [force] re-downloads.
   Future<void> _load({bool force = false}) async {
     final zone = _zone!;
     final now = DateTime.now();
@@ -82,28 +82,16 @@ class _TodayScreenState extends State<TodayScreen> {
       _now = now;
     });
     try {
-      final info = await _repo.getMonth(
-        zone,
-        now.year,
-        now.month,
-        forceRefresh: force,
-      );
-      final days = [...info.days];
-      final lastDay = DateTime(now.year, now.month + 1, 0).day;
-      if (lastDay - now.day < 3) {
-        final next = DateTime(now.year, now.month + 1);
-        try {
-          days.addAll((await _repo.getMonth(zone, next.year, next.month)).days);
-        } catch (_) {
-          // Next month not published yet or offline: fine, try again later.
-        }
-      }
+      final loaded = await loadDays(_repo, zone, now, force: force);
       if (!mounted || zone != _zone) return; // zone changed while loading
       setState(() {
-        _days = days;
-        _info = info;
+        _days = loaded.days;
+        _info = loaded.thisMonth;
       });
-      await WidgetSync.push(zone, days); // keep the home screen widget in step
+      await WidgetSync.push(
+        zone,
+        loaded.days,
+      ); // keep the home screen widget in step
     } catch (e) {
       if (mounted) {
         setState(() => _error = 'Tidak dapat muat turun waktu solat.\n$e');
