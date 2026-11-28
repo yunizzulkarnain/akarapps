@@ -29,7 +29,9 @@ class SolatService {
       try {
         return await _fromWaktuSolat(zone, year, month);
       } catch (e2) {
-        throw SolatException('Both sources failed. e-Solat: $e | waktusolat: $e2');
+        throw SolatException(
+          'Both sources failed. e-Solat: $e | waktusolat: $e2',
+        );
       }
     }
   }
@@ -38,12 +40,19 @@ class SolatService {
 
   Future<List<PrayerDay>> _fromEsolat(String zone, int year, int month) async {
     final last = DateTime(year, month + 1, 0).day; // last day of month
-    final uri = Uri.parse('https://www.e-solat.gov.my/index.php'
-        '?r=esolatApi/takwimsolat&period=duration&zone=$zone');
-    final res = await _client.post(uri, body: {
-      'datestart': '$year-${_two(month)}-01',
-      'dateend': '$year-${_two(month)}-${_two(last)}',
-    }).timeout(_timeout);
+    final uri = Uri.parse(
+      'https://www.e-solat.gov.my/index.php'
+      '?r=esolatApi/takwimsolat&period=duration&zone=$zone',
+    );
+    final res = await _client
+        .post(
+          uri,
+          body: {
+            'datestart': '$year-${_two(month)}-01',
+            'dateend': '$year-${_two(month)}-${_two(last)}',
+          },
+        )
+        .timeout(_timeout);
     if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
     return parseEsolat(res.body, year, month);
   }
@@ -54,7 +63,11 @@ class SolatService {
     final days = list.map((raw) {
       final m = raw as Map<String, dynamic>;
       // Date looks like "01-Dis-2026" (Malay month names), so only read the day number.
-      final day = DateTime(year, month, int.parse((m['date'] as String).split('-')[0]));
+      final day = DateTime(
+        year,
+        month,
+        int.parse((m['date'] as String).split('-')[0]),
+      );
       DateTime t(String key) => PrayerDay.atTime(day, m[key] as String);
       return PrayerDay(
         date: day,
@@ -74,8 +87,14 @@ class SolatService {
 
   // ---------------- Source 2: waktusolat.app (backup) ----------------
 
-  Future<List<PrayerDay>> _fromWaktuSolat(String zone, int year, int month) async {
-    final uri = Uri.parse('https://api.waktusolat.app/v2/solat/$zone?year=$year&month=$month');
+  Future<List<PrayerDay>> _fromWaktuSolat(
+    String zone,
+    int year,
+    int month,
+  ) async {
+    final uri = Uri.parse(
+      'https://api.waktusolat.app/v2/solat/$zone?year=$year&month=$month',
+    );
     final res = await _client.get(uri).timeout(_timeout);
     if (res.statusCode != 200) throw Exception('HTTP ${res.statusCode}');
     return parseWaktuSolat(res.body, year, month);
@@ -90,8 +109,10 @@ class SolatService {
       // Times are Unix seconds. Convert to Malaysia time (UTC+8) ourselves,
       // so the result does not depend on the phone's time zone setting.
       DateTime t(String key) {
-        final my = DateTime.fromMillisecondsSinceEpoch((m[key] as int) * 1000, isUtc: true)
-            .add(const Duration(hours: 8));
+        final my = DateTime.fromMillisecondsSinceEpoch(
+          (m[key] as int) * 1000,
+          isUtc: true,
+        ).add(const Duration(hours: 8));
         return DateTime(day.year, day.month, day.day, my.hour, my.minute);
       }
 

@@ -19,7 +19,8 @@ class MonthResult {
 /// missing (or [forceRefresh] is true). If the download fails, fall back to
 /// the saved copy, so the app works offline.
 class SolatRepository {
-  SolatRepository({SolatService? service}) : _service = service ?? SolatService();
+  SolatRepository({SolatService? service})
+    : _service = service ?? SolatService();
 
   final SolatService _service;
 
@@ -27,8 +28,12 @@ class SolatRepository {
   static const _keepMonths = 3;
   static const _prefix = 'solat_month_';
 
-  Future<MonthResult> getMonth(String zone, int year, int month,
-      {bool forceRefresh = false}) async {
+  Future<MonthResult> getMonth(
+    String zone,
+    int year,
+    int month, {
+    bool forceRefresh = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final key = cacheKey(zone, year, month);
     final cached = _read(prefs, key);
@@ -77,7 +82,9 @@ class SolatRepository {
     final keys = prefs.getKeys().where((k) => k.startsWith(_prefix)).toList();
     if (keys.length <= _keepMonths) return;
     // Sort by "yyyy-MM" at the end of the key, newest first.
-    keys.sort((a, b) => b.substring(b.length - 7).compareTo(a.substring(a.length - 7)));
+    keys.sort(
+      (a, b) => b.substring(b.length - 7).compareTo(a.substring(a.length - 7)),
+    );
     for (final k in keys.skip(_keepMonths)) {
       await prefs.remove(k);
     }

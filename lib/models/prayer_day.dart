@@ -27,27 +27,27 @@ class PrayerDay {
 
   /// The five daily prayers, in order, with Malay names.
   Map<String, DateTime> get fivePrayers => {
-        'Subuh': fajr,
-        'Zohor': dhuhr,
-        'Asar': asr,
-        'Maghrib': maghrib,
-        'Isyak': isha,
-      };
+    'Subuh': fajr,
+    'Zohor': dhuhr,
+    'Asar': asr,
+    'Maghrib': maghrib,
+    'Isyak': isha,
+  };
 
   // ---- JSON for the local cache (step 3) and the widget (Day 2) ----
   // Dates as "yyyy-MM-dd", times as "HH:mm" so native code can read them easily.
 
   Map<String, dynamic> toJson() => {
-        'date': _ymd(date),
-        'hijri': hijri,
-        'imsak': _hm(imsak),
-        'fajr': _hm(fajr),
-        'syuruk': _hm(syuruk),
-        'dhuhr': _hm(dhuhr),
-        'asr': _hm(asr),
-        'maghrib': _hm(maghrib),
-        'isha': _hm(isha),
-      };
+    'date': _ymd(date),
+    'hijri': hijri,
+    'imsak': _hm(imsak),
+    'fajr': _hm(fajr),
+    'syuruk': _hm(syuruk),
+    'dhuhr': _hm(dhuhr),
+    'asr': _hm(asr),
+    'maghrib': _hm(maghrib),
+    'isha': _hm(isha),
+  };
 
   factory PrayerDay.fromJson(Map<String, dynamic> j) {
     final d = DateTime.parse(j['date'] as String);
@@ -68,7 +68,13 @@ class PrayerDay {
   /// Combines a day with "HH:mm" or "HH:mm:ss" into one DateTime.
   static DateTime atTime(DateTime day, String hhmm) {
     final p = hhmm.split(':');
-    return DateTime(day.year, day.month, day.day, int.parse(p[0]), int.parse(p[1]));
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+      int.parse(p[0]),
+      int.parse(p[1]),
+    );
   }
 
   static String _two(int n) => n.toString().padLeft(2, '0');

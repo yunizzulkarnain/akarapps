@@ -8,15 +8,21 @@ import 'package:solat/services/solat_repository.dart';
 import 'package:solat/services/solat_service.dart';
 
 String esolatBody(int days, {String fajr = '05:48:00'}) => jsonEncode({
-      'prayerTime': [
-        for (var d = 1; d <= days; d++)
-          {
-            'hijri': '1448-05-21', 'date': '${d.toString().padLeft(2, '0')}-Nov-2026',
-            'imsak': '05:38:00', 'fajr': fajr, 'syuruk': '06:55:00', 'dhuhr': '13:00:00',
-            'asr': '16:20:00', 'maghrib': '18:58:00', 'isha': '20:09:00',
-          }
-      ]
-    });
+  'prayerTime': [
+    for (var d = 1; d <= days; d++)
+      {
+        'hijri': '1448-05-21',
+        'date': '${d.toString().padLeft(2, '0')}-Nov-2026',
+        'imsak': '05:38:00',
+        'fajr': fajr,
+        'syuruk': '06:55:00',
+        'dhuhr': '13:00:00',
+        'asr': '16:20:00',
+        'maghrib': '18:58:00',
+        'isha': '20:09:00',
+      },
+  ],
+});
 
 /// Fake network. Set [online] false to make every request fail.
 class FakeNet {
@@ -24,17 +30,21 @@ class FakeNet {
   int calls = 0;
   String fajr = '05:48:00';
   SolatRepository repo() => SolatRepository(
-        service: SolatService(
-          client: MockClient((req) async {
-            calls++;
-            if (!online) throw http.ClientException('offline');
-            // Return as many days as the request asks for (dateend=yyyy-MM-dd).
-            final lastDay = int.parse(Uri.splitQueryString(req.body)['dateend']!.substring(8));
-            final body = req.url.host.contains('e-solat') ? esolatBody(lastDay, fajr: fajr) : 'x';
-            return http.Response(body, 200);
-          }),
-        ),
-      );
+    service: SolatService(
+      client: MockClient((req) async {
+        calls++;
+        if (!online) throw http.ClientException('offline');
+        // Return as many days as the request asks for (dateend=yyyy-MM-dd).
+        final lastDay = int.parse(
+          Uri.splitQueryString(req.body)['dateend']!.substring(8),
+        );
+        final body = req.url.host.contains('e-solat')
+            ? esolatBody(lastDay, fajr: fajr)
+            : 'x';
+        return http.Response(body, 200);
+      }),
+    ),
+  );
 }
 
 void main() {
@@ -61,7 +71,10 @@ void main() {
 
   test('offline with no cache throws', () async {
     final net = FakeNet()..online = false;
-    expect(net.repo().getMonth('SGR01', 2026, 11), throwsA(isA<SolatException>()));
+    expect(
+      net.repo().getMonth('SGR01', 2026, 11),
+      throwsA(isA<SolatException>()),
+    );
   });
 
   test('forceRefresh replaces the saved copy', () async {
@@ -90,7 +103,9 @@ void main() {
       await prefs.setString(SolatRepository.cacheKey('SGR01', 2026, m), saved);
     }
     await net.repo().getMonth('SGR01', 2026, 12, forceRefresh: true);
-    final keys = prefs.getKeys().where((k) => k.startsWith('solat_month_')).toList()..sort();
+    final keys =
+        prefs.getKeys().where((k) => k.startsWith('solat_month_')).toList()
+          ..sort();
     expect(keys, [
       'solat_month_SGR01_2026-10',
       'solat_month_SGR01_2026-11',
