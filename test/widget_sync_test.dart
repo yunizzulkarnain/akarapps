@@ -41,5 +41,6 @@ void main() {
     }
     expect(days.first['hijriText'], '21 Jamadilawal 1448');
     expect(days.first['asr'], '16:20');
+    expect(days.first['dateText'], 'Sabtu, 28 November 2026');
   });
 }

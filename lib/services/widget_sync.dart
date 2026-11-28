@@ -49,7 +49,11 @@ class WidgetSync {
       'days': [
         for (final d in days)
           if (!d.date.isBefore(today))
-            {...d.toJson(), 'hijriText': hijriText(d.hijri)},
+            {
+              ...d.toJson(),
+              'dateText': malayDate(d.date),
+              'hijriText': hijriText(d.hijri),
+            },
       ],
     });
   }

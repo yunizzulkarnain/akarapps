@@ -26,7 +26,8 @@ import java.util.Locale
  *
  * JSON shape (written by lib/services/widget_sync.dart):
  * { "zone": "SGR01",
- *   "days": [ { "date": "2026-11-28", "hijriText": "18 Jamadilakhir 1448",
+ *   "days": [ { "date": "2026-11-28", "dateText": "Sabtu, 28 November 2026",
+ *               "hijriText": "18 Jamadilakhir 1448",
  *               "fajr": "05:48", "syuruk": "06:55", "dhuhr": "13:00", "asr": "16:20",
  *               "maghrib": "18:58", "isha": "20:09" }, ... ] }
  */
@@ -89,7 +90,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             val json = JSONObject(data.getString("solat_json", null) ?: return noData(views, compact))
             val days = json.getJSONArray("days")
             val now = System.currentTimeMillis()
-            val ok = if (compact) fillCompact(views, days, now) else fillLarge(views, json, days, now)
+            val ok = if (compact) fillCompact(views, json, days, now) else fillLarge(views, json, days, now)
             if (!ok) return noData(views, compact) // saved data out of date: app must refresh
         } catch (e: Exception) {
             return noData(views, compact) // bad JSON: show the fallback text, never crash
@@ -103,7 +104,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
      *  - Zohor until Asar, Asar until Maghrib, Maghrib until Isyak.
      *  - Isyak until the next Subuh, so also after midnight.
      */
-    private fun fillCompact(views: RemoteViews, days: JSONArray, now: Long): Boolean {
+    private fun fillCompact(views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
         val todayText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
         var found: JSONObject? = null
         for (d in 0 until days.length()) {
@@ -128,7 +129,9 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             val bg = if (i == current) R.drawable.widget_cell_highlight else 0
             views.setInt(cellIds[i], "setBackgroundResource", bg)
         }
+        views.setTextViewText(R.id.header, json.getString("zone") + " · " + today.optString("dateText", todayText))
         views.setViewVisibility(R.id.message, View.GONE)
+        views.setViewVisibility(R.id.top_line, View.VISIBLE)
         views.setViewVisibility(R.id.times_row, View.VISIBLE)
         return true
     }
@@ -177,6 +180,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
     private fun noData(views: RemoteViews, compact: Boolean): RemoteViews {
         if (compact) {
             views.setViewVisibility(R.id.message, View.VISIBLE)
+            views.setViewVisibility(R.id.top_line, View.GONE)
             views.setViewVisibility(R.id.times_row, View.GONE)
             return views
         }
