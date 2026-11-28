@@ -1,0 +1,278 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/zones.dart';
+import '../logic/next_prayer.dart';
+import '../models/prayer_day.dart';
+import '../services/solat_repository.dart';
+import '../services/zone_store.dart';
+import 'zone_picker_screen.dart';
+
+/// Main screen: today's times for the chosen zone, next prayer highlighted.
+class TodayScreen extends StatefulWidget {
+  const TodayScreen({super.key});
+
+  @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends State<TodayScreen> {
+  final _repo = SolatRepository();
+  String? _zone;
+  List<PrayerDay> _days = []; // this month (+ next month near month end)
+  MonthResult? _info; // where this month's data came from
+  String? _error;
+  bool _loading = false;
+  DateTime _now = DateTime.now();
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Update the countdown and highlight every 20 s. Also handles midnight.
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) => _onTick());
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  void _onTick() {
+    final now = DateTime.now();
+    final newMonth = now.month != _now.month;
+    setState(() => _now = now);
+    if (newMonth && _zone != null) _load(); // crossed into a new month
+  }
+
+  Future<void> _start() async {
+    final saved = await ZoneStore.load();
+    if (!mounted) return;
+    if (saved != null) {
+      _zone = saved;
+      await _load();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pickZone());
+    }
+  }
+
+  Future<void> _pickZone() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => ZonePickerScreen(current: _zone)),
+    );
+    if (code == null || code == _zone) return;
+    await ZoneStore.save(code);
+    _zone = code;
+    await _load();
+  }
+
+  /// Loads this month. In the last 3 days of a month, also tries next month
+  /// so "next prayer" works after Isyak on the last day. [force] re-downloads.
+  Future<void> _load({bool force = false}) async {
+    final zone = _zone!;
+    final now = DateTime.now();
+    setState(() {
+      _loading = true;
+      _error = null;
+      _now = now;
+    });
+    try {
+      final info = await _repo.getMonth(
+        zone,
+        now.year,
+        now.month,
+        forceRefresh: force,
+      );
+      final days = [...info.days];
+      final lastDay = DateTime(now.year, now.month + 1, 0).day;
+      if (lastDay - now.day < 3) {
+        final next = DateTime(now.year, now.month + 1);
+        try {
+          days.addAll((await _repo.getMonth(zone, next.year, next.month)).days);
+        } catch (_) {
+          // Next month not published yet or offline: fine, try again later.
+        }
+      }
+      if (!mounted || zone != _zone) return; // zone changed while loading
+      setState(() {
+        _days = days;
+        _info = info;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Tidak dapat muat turun waktu solat.\n$e');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: InkWell(
+          onTap: _pickZone,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_zone ?? 'Pilih zon'),
+              const Icon(Icons.arrow_drop_down),
+            ],
+          ),
+        ),
+        actions: [
+          if (_zone != null)
+            IconButton(
+              tooltip: 'Muat semula',
+              onPressed: _loading ? null : () => _load(force: true),
+              icon: const Icon(Icons.refresh),
+            ),
+        ],
+      ),
+      body: _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    if (_zone == null) {
+      return Center(
+        child: FilledButton(
+          onPressed: _pickZone,
+          child: const Text('Pilih zon'),
+        ),
+      );
+    }
+    final today = findToday(_days, _now);
+    if (today == null) {
+      if (_loading) return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error ?? 'Tiada data untuk hari ini.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => _load(force: true),
+                child: const Text('Cuba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final next = findNextPrayer(_days, _now);
+    final zone = zoneByCode(_zone!);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return RefreshIndicator(
+      onRefresh: () => _load(force: true),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // ---- Header: date, hijri, area ----
+          Text(malayDate(_now), style: theme.textTheme.titleLarge),
+          Text(hijriText(today.hijri), style: theme.textTheme.titleMedium),
+          if (zone != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(zone.areas, style: theme.textTheme.bodySmall),
+            ),
+          const SizedBox(height: 16),
+
+          // ---- Next prayer card ----
+          if (next != null)
+            Card(
+              color: scheme.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Text('Waktu seterusnya', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${next.name}  ${hhmm(next.time)}',
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                    Text('dalam ${countdownText(next.time.difference(_now))}'),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+
+          // ---- Today's list ----
+          _row(context, 'Imsak', today.imsak, minor: true),
+          for (final e in today.fivePrayers.entries) ...[
+            _row(
+              context,
+              e.key,
+              e.value,
+              highlight: next != null && next.time == e.value,
+            ),
+            if (e.key == 'Subuh')
+              _row(context, 'Syuruk', today.syuruk, minor: true),
+          ],
+
+          // ---- Data source note ----
+          if (_info != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                '${_info!.fromCache ? 'Disimpan' : 'Dimuat turun'} '
+                '${_info!.savedAt.toString().substring(0, 16)} • Sumber: JAKIM',
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: scheme.error),
+              textAlign: TextAlign.center,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// One prayer row. [minor] = Imsak/Syuruk (not prayers, shown smaller).
+  Widget _row(
+    BuildContext context,
+    String name,
+    DateTime time, {
+    bool highlight = false,
+    bool minor = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = minor
+        ? TextStyle(color: scheme.onSurfaceVariant)
+        : TextStyle(
+            fontSize: 18,
+            fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
+          );
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        color: highlight ? scheme.secondaryContainer : null,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        dense: minor,
+        title: Text(name, style: style),
+        trailing: Text(hhmm(time), style: style),
+      ),
+    );
+  }
+}
