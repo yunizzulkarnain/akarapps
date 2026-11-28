@@ -20,6 +20,7 @@ import java.util.Locale
  * The Flutter app does the hard work (download, cache) and saves a JSON
  * string under "solat_json" with today's and the coming days' times.
  * This class only reads that JSON, finds the next prayer, and fills the layout.
+ * Default size 5x1 uses solat_widget_row.xml; 2+ rows high uses solat_widget.xml.
  *
  * JSON shape (written by lib/services/widget_sync.dart):
  * { "zone": "SGR01",
@@ -34,6 +35,8 @@ class SolatWidgetProvider : HomeWidgetProvider() {
     private val names = listOf("Subuh", "Zohor", "Asar", "Maghrib", "Isyak")
     private val timeIds = listOf(R.id.time_0, R.id.time_1, R.id.time_2, R.id.time_3, R.id.time_4)
     private val cellIds = listOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
+    // Per-cell countdowns, only in the 1-row layout.
+    private val cdIds = listOf(R.id.cd_0, R.id.cd_1, R.id.cd_2, R.id.cd_3, R.id.cd_4)
 
     // Called on each update (app push, scheduled time, every 30 min).
     override fun onUpdate(
@@ -66,7 +69,15 @@ class SolatWidgetProvider : HomeWidgetProvider() {
         widgetId: Int,
         data: SharedPreferences,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.solat_widget)
+        // 1 row high (default 5x1) -> compact row. 2+ rows -> bigger layout.
+        // Both layouts share the cell_/name_/time_ ids; the rest exists in only one.
+        val minHeight = manager.getAppWidgetOptions(widgetId)
+            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 40)
+        val compact = minHeight < 100
+        val views = RemoteViews(
+            context.packageName,
+            if (compact) R.layout.solat_widget_row else R.layout.solat_widget,
+        )
 
         // Tapping anywhere opens the app.
         views.setOnClickPendingIntent(
@@ -74,71 +85,80 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
         )
 
-        // Small widget (1 row high): hide the five-times row.
-        val minHeight = manager.getAppWidgetOptions(widgetId)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
-        views.setViewVisibility(R.id.times_row, if (minHeight < 100) View.GONE else View.VISIBLE)
-
         try {
-            val json = JSONObject(data.getString("solat_json", null) ?: return noData(views))
+            val json = JSONObject(data.getString("solat_json", null) ?: return noData(views, compact))
             val days = json.getJSONArray("days")
             val now = System.currentTimeMillis()
-            val todayText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
-
-            // 1. Find today and fill the five-times row.
-            var today: JSONObject? = null
-            for (i in 0 until days.length()) {
-                if (days.getJSONObject(i).getString("date") == todayText) today = days.getJSONObject(i)
-            }
-            if (today == null) return noData(views) // data too old: app must refresh
-            for (i in keys.indices) views.setTextViewText(timeIds[i], today.getString(keys[i]))
-            views.setTextViewText(
-                R.id.header,
-                json.getString("zone") + " · " + today.optString("hijriText", ""),
-            )
-
-            // 2. Find the next prayer after now (may be tomorrow's Subuh).
-            var nextName: String? = null
+            // 1. Find the next prayer after now. After Isyak this is tomorrow's
+            //    Subuh, so the widget then shows tomorrow's times.
+            var day: JSONObject? = null // the day the next prayer is on
+            var nextIndex = -1 // 0 = Subuh ... 4 = Isyak
             var nextMillis = 0L
-            var nextIsToday = false
-            var nextIndex = -1
             outer@ for (d in 0 until days.length()) {
-                val day = days.getJSONObject(d)
+                val candidate = days.getJSONObject(d)
                 for (i in keys.indices) {
-                    val t = toMillis(day.getString("date"), day.getString(keys[i]))
+                    val t = toMillis(candidate.getString("date"), candidate.getString(keys[i]))
                     if (t > now) {
-                        nextName = names[i]
-                        nextMillis = t
-                        nextIsToday = day.getString("date") == todayText
+                        day = candidate
                         nextIndex = i
+                        nextMillis = t
                         break@outer
                     }
                 }
             }
-            if (nextName == null) return noData(views)
+            // No future prayer in the saved data: it is out of date, app must refresh.
+            if (day == null) return noData(views, compact)
 
-            views.setTextViewText(R.id.next_name, nextName)
-            views.setTextViewText(R.id.next_time, SimpleDateFormat("HH:mm", Locale.US).format(nextMillis))
+            // 2. Fill the five times and highlight the next one.
+            for (i in keys.indices) {
+                views.setTextViewText(timeIds[i], day.getString(keys[i]))
+                val bg = if (i == nextIndex) R.drawable.widget_cell_highlight else 0
+                views.setInt(cellIds[i], "setBackgroundResource", bg)
+            }
+            views.setViewVisibility(R.id.times_row, View.VISIBLE)
 
             // 3. Countdown. Chronometer needs a time on the "since boot" clock.
             val base = SystemClock.elapsedRealtime() + (nextMillis - now)
-            views.setChronometer(R.id.countdown, base, "dalam %s", true)
-            views.setChronometerCountDown(R.id.countdown, true)
-            views.setViewVisibility(R.id.countdown, View.VISIBLE)
-
-            // 4. Highlight the next prayer's cell (only if it is today).
-            for (i in cellIds.indices) {
-                val bg = if (nextIsToday && i == nextIndex) R.drawable.widget_cell_highlight else 0
-                views.setInt(cellIds[i], "setBackgroundResource", bg)
+            if (compact) {
+                // Compact: small countdown under the next prayer's time only.
+                for (i in cdIds.indices) {
+                    if (i == nextIndex) {
+                        views.setChronometer(cdIds[i], base, "%s", true)
+                        views.setChronometerCountDown(cdIds[i], true)
+                        views.setViewVisibility(cdIds[i], View.VISIBLE)
+                    } else {
+                        views.setViewVisibility(cdIds[i], View.GONE)
+                    }
+                }
+                views.setViewVisibility(R.id.message, View.GONE)
+            } else {
+                // Bigger layout: header, next prayer name + time, countdown.
+                views.setTextViewText(
+                    R.id.header,
+                    json.getString("zone") + " · " + day.optString("hijriText", ""),
+                )
+                views.setTextViewText(R.id.next_name, names[nextIndex])
+                views.setTextViewText(
+                    R.id.next_time,
+                    SimpleDateFormat("HH:mm", Locale.US).format(nextMillis),
+                )
+                views.setChronometer(R.id.countdown, base, "dalam %s", true)
+                views.setChronometerCountDown(R.id.countdown, true)
+                views.setViewVisibility(R.id.countdown, View.VISIBLE)
             }
         } catch (e: Exception) {
-            return noData(views) // bad JSON: show the fallback text, never crash
+            return noData(views, compact) // bad JSON: show the fallback text, never crash
         }
         return views
     }
 
     /** Shown before the app has saved any data, or if the data is out of date. */
-    private fun noData(views: RemoteViews): RemoteViews {
+    private fun noData(views: RemoteViews, compact: Boolean): RemoteViews {
+        if (compact) {
+            views.setViewVisibility(R.id.message, View.VISIBLE)
+            views.setViewVisibility(R.id.times_row, View.GONE)
+            return views
+        }
         views.setTextViewText(R.id.header, "Waktu Solat")
         views.setTextViewText(R.id.next_name, "Buka app")
         views.setTextViewText(R.id.next_time, "")

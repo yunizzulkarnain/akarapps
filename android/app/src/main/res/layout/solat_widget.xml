@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Home screen widget. Top: zone + Hijri date, then the next prayer with a
-  countdown. Bottom row: today's five times (hidden when the widget is small).
+  countdown. Bottom row: today's five times. Used when the widget is 2+ rows
+  high; the 1-row version is solat_widget_row.xml.
   Only RemoteViews-safe views are used (LinearLayout, TextView, Chronometer).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"

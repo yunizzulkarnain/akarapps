@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Widget settings for the launcher. Default size 4x2 (shows all five times).
-  Can shrink to a small 3x1 that shows only the next prayer.
+  Widget settings for the launcher. Default size 5x1 (one row of five times,
+  layout/solat_widget_row.xml). Resize it taller to get the bigger layout
+  with the next prayer on top (layout/solat_widget.xml).
   updatePeriodMillis (30 min) is a safety net; real updates are scheduled
   from Dart at each prayer time and at midnight.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
-    android:initialLayout="@layout/solat_widget"
-    android:previewLayout="@layout/solat_widget"
-    android:minWidth="250dp"
-    android:minHeight="110dp"
-    android:minResizeWidth="180dp"
-    android:minResizeHeight="50dp"
-    android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:initialLayout="@layout/solat_widget_row"
+    android:previewLayout="@layout/solat_widget_row"
+    android:minWidth="320dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="5"
+    android:targetCellHeight="1"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
