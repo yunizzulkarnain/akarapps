@@ -1,4 +1,4 @@
-package com.akarapps.solat
+package com.akarapps.hub
 
 import io.flutter.embedding.android.FlutterActivity
 

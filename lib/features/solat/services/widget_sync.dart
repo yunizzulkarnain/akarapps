@@ -11,7 +11,7 @@ import '../models/prayer_day.dart';
 /// and works out the next prayer by itself, so it stays correct even when
 /// the app is closed.
 class WidgetSync {
-  static const provider = 'com.akarapps.solat.SolatWidgetProvider';
+  static const provider = 'com.akarapps.hub.SolatWidgetProvider';
 
   /// Saves today and the coming days, redraws the widget, and asks Android to
   /// redraw it again at every prayer time, Syuruk and midnight.

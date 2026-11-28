@@ -1,8 +1,9 @@
-package com.akarapps.solat
+package com.akarapps.hub
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -80,10 +81,14 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             if (compact) R.layout.solat_widget_row else R.layout.solat_widget,
         )
 
-        // Tapping anywhere opens the app.
+        // Tapping anywhere opens AkarApps straight on the Solat module.
         views.setOnClickPendingIntent(
             R.id.widget_root,
-            HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
+            HomeWidgetLaunchIntent.getActivity(
+                context,
+                MainActivity::class.java,
+                Uri.parse("akarapps://solat"),
+            ),
         )
 
         try {

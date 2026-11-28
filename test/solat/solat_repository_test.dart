@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solat/services/solat_repository.dart';
-import 'package:solat/services/solat_service.dart';
+import 'package:akarapps/features/solat/services/solat_repository.dart';
+import 'package:akarapps/features/solat/services/solat_service.dart';
 
 String esolatBody(int days, {String fajr = '05:48:00'}) => jsonEncode({
   'prayerTime': [

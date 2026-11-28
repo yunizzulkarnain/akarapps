@@ -1,28 +1,58 @@
+import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/today_screen.dart';
-import 'services/background_refresh.dart';
+import 'app/background.dart';
+import 'app/home_screen.dart';
+import 'app/modules.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  registerDailyRefresh(); // background job; no need to wait for it
-  runApp(const SolatApp());
+  registerDailyJobs(); // background work for all modules; no need to wait
+  runApp(const AkarApps());
 }
 
-class SolatApp extends StatelessWidget {
-  const SolatApp({super.key});
+/// Old-wood brown from the logo, used to colour the whole app.
+const _wood = Color(0xFF7A4A24);
+
+class AkarApps extends StatefulWidget {
+  const AkarApps({super.key});
+
+  @override
+  State<AkarApps> createState() => _AkarAppsState();
+}
+
+class _AkarAppsState extends State<AkarApps> {
+  final _nav = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Tapping a home screen widget opens its module directly
+    // (the widget sends a link like akarapps://solat).
+    HomeWidget.initiallyLaunchedFromHomeWidget()
+        .then(_openFromWidget)
+        .catchError((_) {});
+    HomeWidget.widgetClicked.listen(_openFromWidget, onError: (_) {});
+  }
+
+  void _openFromWidget(Uri? uri) {
+    final module = moduleById(uri?.host);
+    if (module == null) return;
+    _nav.currentState?.push(MaterialPageRoute(builder: module.builder));
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AkarApps Solat',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      navigatorKey: _nav,
+      title: 'AkarApps',
+      theme: ThemeData(colorSchemeSeed: _wood, useMaterial3: true),
       darkTheme: ThemeData(
-        colorSchemeSeed: Colors.teal,
+        colorSchemeSeed: _wood,
         brightness: Brightness.dark,
         useMaterial3: true,
       ),
-      home: const TodayScreen(),
+      home: const HomeScreen(),
     );
   }
 }

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:solat/models/prayer_day.dart';
-import 'package:solat/services/widget_sync.dart';
+import 'package:akarapps/features/solat/models/prayer_day.dart';
+import 'package:akarapps/features/solat/services/widget_sync.dart';
 
 PrayerDay day(int d) => PrayerDay.fromJson({
   'date': '2026-11-${d.toString().padLeft(2, '0')}',

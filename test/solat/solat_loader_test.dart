@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solat/services/solat_loader.dart';
-import 'package:solat/services/solat_repository.dart';
-import 'package:solat/services/solat_service.dart';
+import 'package:akarapps/features/solat/services/solat_loader.dart';
+import 'package:akarapps/features/solat/services/solat_repository.dart';
+import 'package:akarapps/features/solat/services/solat_service.dart';
 
 /// Fake e-Solat: answers with the right number of days for the month asked.
 /// Months in [missing] fail (e.g. "not published yet").

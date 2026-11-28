@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:solat/models/prayer_day.dart';
-import 'package:solat/services/solat_service.dart';
+import 'package:akarapps/features/solat/models/prayer_day.dart';
+import 'package:akarapps/features/solat/services/solat_service.dart';
 
 // Builds fake API responses for a 30-day month (November 2026).
 String esolatBody(int days) => jsonEncode({

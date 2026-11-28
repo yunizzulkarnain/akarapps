@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:solat/logic/next_prayer.dart';
-import 'package:solat/models/prayer_day.dart';
+import 'package:akarapps/features/solat/logic/next_prayer.dart';
+import 'package:akarapps/features/solat/models/prayer_day.dart';
 
 PrayerDay day(int y, int m, int d) => PrayerDay.fromJson({
   'date': '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}',

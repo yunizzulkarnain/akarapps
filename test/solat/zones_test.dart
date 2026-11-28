@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:solat/data/zones.dart';
-import 'package:solat/screens/zone_picker_screen.dart';
-import 'package:solat/services/zone_store.dart';
+import 'package:akarapps/features/solat/data/zones.dart';
+import 'package:akarapps/features/solat/screens/zone_picker_screen.dart';
+import 'package:akarapps/features/solat/services/zone_store.dart';
 
 void main() {
   test('60 zones, unique codes', () {
