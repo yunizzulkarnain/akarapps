@@ -8,7 +8,8 @@ class CloudConfig {
 
   /// Google Cloud "Web application" OAuth client ID. Android sign-in uses it
   /// as serverClientId so Google's token is meant for our Worker.
-  static const googleWebClientId = '';
+  static const googleWebClientId =
+      '366380146576-m648ukb9aq1evvhldcug0dllbnb9uuo0.apps.googleusercontent.com';
 
   static bool get ready => workerUrl.isNotEmpty && googleWebClientId.isNotEmpty;
 }
