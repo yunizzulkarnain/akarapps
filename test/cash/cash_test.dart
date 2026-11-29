@@ -2,6 +2,7 @@ import 'package:akarapps/app/lang.dart';
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:akarapps/features/cash/logic/cash_summary.dart';
 import 'package:akarapps/features/cash/logic/money.dart';
@@ -9,6 +10,7 @@ import 'package:akarapps/features/cash/models/cash_models.dart';
 import 'package:akarapps/features/cash/services/cash_book.dart';
 import 'package:akarapps/features/cash/services/cash_widget_sync.dart';
 import 'package:akarapps/features/cash/services/money_manager_import.dart';
+import 'package:excel/excel.dart' as xl;
 import 'package:flutter_test/flutter_test.dart';
 
 CashEntry spend(int sen, DateTime t, {String cat = 'c1', String acc = 'a1'}) =>
@@ -229,6 +231,42 @@ void main() {
         again.entries.map((e) => e.id).toSet(),
         r.entries.skip(1).take(2).map((e) => e.id).toSet(),
       );
+    });
+
+    test('a real .xlsx file parses in the background isolate', () async {
+      final book = xl.Excel.createExcel();
+      final sheet = book.getDefaultSheet()!;
+      book.appendRow(sheet, [for (final c in h) xl.TextCellValue(c)]);
+      book.appendRow(sheet, [
+        xl.DateTimeCellValue(
+          year: 2026,
+          month: 11,
+          day: 29,
+          hour: 12,
+          minute: 2,
+        ),
+        xl.TextCellValue('CIMBSA'),
+        xl.TextCellValue('Makan'),
+        xl.TextCellValue('Rarau'),
+        xl.TextCellValue(''),
+        const xl.DoubleCellValue(30.5),
+        xl.TextCellValue('Expense'),
+        xl.TextCellValue(''),
+        xl.TextCellValue(''),
+        xl.TextCellValue('30.5'),
+        xl.TextCellValue('MYR'),
+        const xl.DoubleCellValue(30.5),
+      ]);
+      final bytes = Uint8List.fromList(book.encode()!);
+      final fresh = CashBook.fresh();
+      final r = await parseInBackground(
+        bytes,
+        fresh.accounts,
+        fresh.categories(income: false),
+      );
+      expect(r.entries.single.amountSen, 3050);
+      expect(r.entries.single.sub, 'Rarau');
+      expect(r.entries.single.time, DateTime(2026, 11, 29, 12, 2));
     });
 
     test('missing column is a clear error', () {

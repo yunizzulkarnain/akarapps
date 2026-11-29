@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -233,3 +234,22 @@ class MoneyManagerImport {
     return '💸';
   }
 }
+
+/// Reads and parses the Excel file in a background isolate, so the screen
+/// does not freeze on 10,000+ rows.
+///
+/// Must stay a top-level function: the closure below may only capture these
+/// three plain values. A closure written inside a screen's State also drags
+/// the screen along, which cannot be sent to another isolate
+/// ("object is unsendable").
+Future<MoneyManagerImport> parseInBackground(
+  Uint8List bytes,
+  List<CashAccount> existingAccounts,
+  List<CashCategory> existingCategories,
+) => Isolate.run(
+  () => MoneyManagerImport.parse(
+    MoneyManagerImport.rowsFromXlsx(bytes),
+    existingAccounts: existingAccounts,
+    existingCategories: existingCategories,
+  ),
+);

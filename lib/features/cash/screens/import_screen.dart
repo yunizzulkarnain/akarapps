@@ -1,27 +1,11 @@
-import 'dart:isolate';
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
 
 import '../logic/money.dart';
-import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import '../services/money_manager_import.dart';
-
-/// Runs in a background isolate. Top-level on purpose: a closure inside the
-/// State class could try to copy the whole screen to the other isolate.
-MoneyManagerImport _parseFile(
-  Uint8List bytes,
-  List<CashAccount> accounts,
-  List<CashCategory> categories,
-) => MoneyManagerImport.parse(
-  MoneyManagerImport.rowsFromXlsx(bytes),
-  existingAccounts: accounts,
-  existingCategories: categories,
-);
 
 /// Import history from the Money Manager app's Excel export.
 /// Safe to run again with a newer export: the same rows are not doubled.
@@ -67,9 +51,7 @@ class _ImportScreenState extends State<ImportScreen> {
       ];
       // Reading 10,000+ rows takes a few seconds: do it off the UI thread
       // so the screen does not freeze.
-      final result = await Isolate.run(
-        () => _parseFile(bytes, accounts, categories),
-      );
+      final result = await parseInBackground(bytes, accounts, categories);
       final first = result.entries.isEmpty
           ? null
           : result.entries
