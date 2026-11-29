@@ -1,19 +1,19 @@
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
 import '../../../app/language_picker.dart';
-import '../data/sample_gedcom.dart';
+import '../../cash/cloud/google_button.dart';
+import '../cloud/keluarga_cloud.dart';
 import '../models/family_tree.dart';
-import '../services/keluarga_store.dart';
 import 'members_view.dart';
+import 'person_edit_screen.dart';
+import 'sharing_screen.dart';
 import 'stats_view.dart';
 import 'tree_view.dart';
 
-/// AkarKeluarga: family tree, members (with coming birthdays) and stats,
-/// from a GEDCOM file exported from MyHeritage or similar.
+/// AkarKeluarga: build the family tree together. Sign in with Google,
+/// pick (or start) a tree, then Tree / Family / Stats tabs.
 class KeluargaHomeScreen extends StatefulWidget {
   const KeluargaHomeScreen({super.key});
 
@@ -22,147 +22,218 @@ class KeluargaHomeScreen extends StatefulWidget {
 }
 
 class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
-  final _store = KeluargaStore.instance;
+  final cloud = KeluargaCloud.instance;
+  bool _ready = false;
   int _tab = 0;
   final _treeKey = GlobalKey<TreeViewState>();
 
   @override
   void initState() {
     super.initState();
-    _store.load();
+    () async {
+      await cloud.prepareGoogle().catchError((_) {});
+      await cloud.load();
+      if (mounted) setState(() => _ready = true);
+    }();
   }
 
   void _showInTree(Person p) {
     setState(() => _tab = 0);
-    // Let the tree tab build, then focus it on [p].
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _treeKey.currentState?.focusOn(p);
-    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _treeKey.currentState?.focusOn(p),
+    );
   }
 
-  Future<void> _import() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final files = await FilePicker.pickFiles(type: FileType.any);
-      if (files.isEmpty) return;
-      final bytes = await files.first.xFile.readAsBytes();
-      final n = await _store.importGedcom(
-        utf8.decode(bytes, allowMalformed: true),
-      );
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('$n people imported', '$n orang diimport'))),
-      );
-    } on FormatException {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'This is not a GEDCOM (.ged) family tree file.',
-              'Ini bukan fail salasilah GEDCOM (.ged).',
-            ),
-          ),
-        ),
-      );
-    }
-  }
+  Future<void> _go(Widget screen) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
-  Future<void> _clear() async {
-    final ok = await showDialog<bool>(
+  void _snack(Object e) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+
+  Future<String?> _askName(String title, String initial) {
+    final c = TextEditingController(text: initial);
+    return showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Remove family tree?', 'Padam salasilah?')),
-        content: Text(
-          tr(
-            'This removes the tree from this device only. You can import it again.',
-            'Ini memadam salasilah dari peranti ini sahaja. Anda boleh import semula.',
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            labelText: tr('Name of the tree', 'Nama salasilah'),
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(c, false),
+            onPressed: () => Navigator.pop(ctx),
             child: Text(tr('Cancel', 'Batal')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr('Remove', 'Padam')),
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: Text(tr('OK', 'OK')),
           ),
         ],
       ),
     );
-    if (ok == true) await _store.clear();
+  }
+
+  Future<void> _newTree() async {
+    final name = await _askName(
+      tr('New family tree', 'Salasilah baru'),
+      tr('Our family', 'Keluarga kami'),
+    );
+    if (name == null || name.isEmpty) return;
+    try {
+      await cloud.createTree(name);
+    } catch (e) {
+      _snack(e);
+    }
+  }
+
+  Future<void> _rename() async {
+    final name = await _askName(
+      tr('Rename tree', 'Tukar nama salasilah'),
+      cloud.store.treeName,
+    );
+    if (name == null || name.isEmpty) return;
+    try {
+      await cloud.api.renameTree(cloud.store.treeId!, name);
+      cloud.store.treeName = name;
+      await cloud.refreshTrees();
+    } catch (e) {
+      _snack(e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
-      valueListenable: _store.changes,
-      builder: (context, _, _) {
-        final hasTree = _store.loaded && !_store.tree.isEmpty;
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('AkarKeluarga'),
-            actions: [
-              if (hasTree)
-                IconButton(
-                  tooltip: tr('Import GEDCOM', 'Import GEDCOM'),
-                  icon: const Icon(Icons.upload_file),
-                  onPressed: _import,
-                ),
-              PopupMenuButton<String>(
-                onSelected: (v) =>
-                    v == 'clear' ? _clear() : pickLanguage(context),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'lang',
-                    child: Text(tr('Language', 'Bahasa')),
-                  ),
-                  if (hasTree)
-                    PopupMenuItem(
-                      value: 'clear',
-                      child: Text(tr('Remove tree', 'Padam salasilah')),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          body: !_store.loaded
-              ? const Center(child: CircularProgressIndicator())
-              : !hasTree
-              ? _empty(context)
-              : IndexedStack(
-                  index: _tab,
-                  children: [
-                    TreeView(key: _treeKey),
-                    MembersView(onShowInTree: _showInTree),
-                    StatsView(onShowInTree: _showInTree),
-                  ],
-                ),
-          bottomNavigationBar: hasTree
-              ? NavigationBar(
-                  selectedIndex: _tab,
-                  onDestinationSelected: (i) => setState(() => _tab = i),
-                  destinations: [
-                    NavigationDestination(
-                      icon: const Icon(Icons.account_tree_outlined),
-                      label: tr('Tree', 'Pokok'),
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.people_outline),
-                      label: tr('Family', 'Ahli'),
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.bar_chart),
-                      label: tr('Stats', 'Statistik'),
-                    ),
-                  ],
-                )
-              : null,
-        );
-      },
+      valueListenable: cloud.changed,
+      builder: (context, _, _) => ValueListenableBuilder(
+        valueListenable: cloud.store.changes,
+        builder: (context, _, _) => _page(context),
+      ),
     );
   }
 
-  Widget _empty(BuildContext context) {
+  Widget _page(BuildContext context) {
+    final store = cloud.store;
+    final open = _ready && cloud.loggedIn && store.treeId != null;
+    final hasPeople = open && !store.tree.isEmpty;
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(open ? store.treeName : 'AkarKeluarga'),
+            if (open)
+              ValueListenableBuilder(
+                valueListenable: cloud.status,
+                builder: (context, s, _) =>
+                    Text(s, style: Theme.of(context).textTheme.bodySmall),
+              ),
+          ],
+        ),
+        actions: [
+          if (open)
+            IconButton(
+              tooltip: tr('Family members', 'Ahli keluarga'),
+              icon: const Icon(Icons.group_outlined),
+              onPressed: () => _go(const SharingScreen()),
+            ),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              switch (v) {
+                case 'sync':
+                  await cloud.syncNow();
+                case 'switch':
+                  cloud.closeTree();
+                  await cloud.refreshTrees();
+                case 'rename':
+                  await _rename();
+                case 'lang':
+                  if (context.mounted) await pickLanguage(context);
+                case 'out':
+                  await cloud.signOut();
+              }
+            },
+            itemBuilder: (_) => [
+              if (open) ...[
+                PopupMenuItem(
+                  value: 'sync',
+                  child: Text(tr('Sync now', 'Sync sekarang')),
+                ),
+                PopupMenuItem(
+                  value: 'switch',
+                  child: Text(tr('Other trees', 'Salasilah lain')),
+                ),
+                if (store.isOwner)
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: Text(tr('Rename tree', 'Tukar nama salasilah')),
+                  ),
+              ],
+              PopupMenuItem(
+                value: 'lang',
+                child: Text(tr('Language', 'Bahasa')),
+              ),
+              if (cloud.loggedIn)
+                PopupMenuItem(
+                  value: 'out',
+                  child: Text(tr('Sign out', 'Log keluar')),
+                ),
+            ],
+          ),
+        ],
+      ),
+      body: !_ready
+          ? const Center(child: CircularProgressIndicator())
+          : !cloud.loggedIn
+          ? _signIn(context)
+          : store.treeId == null
+          ? _treeList(context)
+          : !hasPeople
+          ? _start(context)
+          : IndexedStack(
+              index: _tab,
+              children: [
+                TreeView(key: _treeKey),
+                MembersView(onShowInTree: _showInTree),
+                StatsView(onShowInTree: _showInTree),
+              ],
+            ),
+      floatingActionButton: hasPeople && _tab == 1
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.person_add),
+              label: Text(tr('Add person', 'Tambah orang')),
+              onPressed: () => _go(const PersonEditScreen()),
+            )
+          : null,
+      bottomNavigationBar: hasPeople
+          ? NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.account_tree_outlined),
+                  label: tr('Tree', 'Pokok'),
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.people_outline),
+                  label: tr('Family', 'Ahli'),
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.bar_chart),
+                  label: tr('Stats', 'Statistik'),
+                ),
+              ],
+            )
+          : null,
+    );
+  }
+
+  Widget _signIn(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -170,53 +241,121 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
         Icon(Icons.diversity_3, size: 64, color: theme.colorScheme.primary),
         const SizedBox(height: 16),
         Text(
-          tr('Bring in your family tree', 'Bawa masuk salasilah keluarga anda'),
+          tr(
+            'Build your family tree together',
+            'Bina salasilah keluarga bersama',
+          ),
           style: theme.textTheme.headlineSmall,
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Text(
           tr(
-            'Export your tree as a GEDCOM (.ged) file from MyHeritage:\n'
-                '1. Family tree → Manage trees\n'
-                '2. Your tree → Actions → Export to GEDCOM\n'
-                '3. Download the file from the email they send\n'
-                '4. Import it here',
-            'Eksport salasilah sebagai fail GEDCOM (.ged) dari MyHeritage:\n'
-                '1. Family tree → Manage trees\n'
-                '2. Salasilah anda → Actions → Export to GEDCOM\n'
-                '3. Muat turun fail dari e-mel mereka\n'
-                '4. Import di sini',
+            'Sign in with Google. Your tree is saved in the cloud, so it is the same on your phone and the web, and family you invite can add to it.',
+            'Log masuk dengan Google. Salasilah disimpan di awan, jadi sama di telefon dan web, dan keluarga yang dijemput boleh menambahnya.',
           ),
-          style: theme.textTheme.bodyLarge,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: kIsWeb
+              ? googleWebButton()
+              : FilledButton.icon(
+                  icon: const Icon(Icons.login),
+                  label: Text(
+                    tr('Sign in with Google', 'Log masuk dengan Google'),
+                  ),
+                  onPressed: () async {
+                    try {
+                      await cloud.signIn();
+                    } catch (e) {
+                      _snack(e);
+                    }
+                  },
+                ),
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder(
+          valueListenable: cloud.status,
+          builder: (context, s, _) => Text(
+            s,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _treeList(BuildContext context) {
+    final theme = Theme.of(context);
+    return RefreshIndicator(
+      onRefresh: cloud.refreshTrees,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            tr('Your family trees', 'Salasilah anda'),
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          for (final t in cloud.trees)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_tree),
+                title: Text(t.name),
+                subtitle: Text(
+                  t.role == 'owner'
+                      ? tr('Yours', 'Milik anda')
+                      : tr('Shared by ${t.owner}', 'Dikongsi oleh ${t.owner}'),
+                ),
+                onTap: () => cloud.openTree(t),
+              ),
+            ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text(tr('Start a new tree', 'Mula salasilah baru')),
+            onPressed: _newTree,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            tr(
+              'Joining your family\'s tree? Ask the owner to invite ${cloud.email}, then pull down to refresh.',
+              'Mahu sertai salasilah keluarga? Minta pemilik jemput ${cloud.email}, kemudian tarik ke bawah untuk muat semula.',
+            ),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _start(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Icon(Icons.person_add_alt, size: 64, color: theme.colorScheme.primary),
+        const SizedBox(height: 16),
+        Text(
+          tr('Start with yourself', 'Mula dengan diri anda'),
+          style: theme.textTheme.headlineSmall,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          tr(
+            'Then add your parents, brothers and sisters, and keep going up the tree.',
+            'Kemudian tambah ibu bapa, adik-beradik, dan terus naik ke atas salasilah.',
+          ),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
         FilledButton.icon(
-          icon: const Icon(Icons.upload_file),
-          label: Text(tr('Import GEDCOM file', 'Import fail GEDCOM')),
-          onPressed: _import,
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.science_outlined),
-          label: Text(tr('Try a sample family', 'Cuba keluarga contoh')),
-          onPressed: () => _store.importGedcom(sampleGedcom),
-        ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Icon(Icons.lock_outline, size: 18, color: theme.hintColor),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                tr(
-                  'Your tree stays on this device (in this browser on the web). It is not uploaded anywhere.',
-                  'Salasilah anda kekal dalam peranti ini (dalam pelayar ini di web). Ia tidak dimuat naik ke mana-mana.',
-                ),
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          ],
+          icon: const Icon(Icons.add),
+          label: Text(tr('Add yourself', 'Tambah diri anda')),
+          onPressed: () => _go(const PersonEditScreen(isMe: true)),
         ),
       ],
     );

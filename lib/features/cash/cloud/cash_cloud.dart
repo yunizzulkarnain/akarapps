@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../app/google_login.dart';
 import '../../../app/lang.dart';
 
 import '../services/cash_book.dart';
@@ -63,12 +64,7 @@ class CashCloud {
     if (_googleReady) return;
     _googleReady = true;
     final google = GoogleSignIn.instance;
-    await google.initialize(
-      // Web: the page itself is the Web client. Android: ask Google for a
-      // token meant for the Web client (our Worker checks that).
-      clientId: kIsWeb ? CloudConfig.googleWebClientId : null,
-      serverClientId: kIsWeb ? null : CloudConfig.googleWebClientId,
-    );
+    await GoogleLogin.ensure(); // shared with AkarKeluarga
     if (kIsWeb) {
       google.authenticationEvents.listen((event) async {
         if (event is GoogleSignInAuthenticationEventSignIn) {

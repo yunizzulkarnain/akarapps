@@ -58,14 +58,16 @@ class TreeViewState extends State<TreeView> {
                       onPressed: () => _focus(store.me!),
                     ),
                   ),
-                if (spouses.isEmpty && kids.isEmpty)
-                  Text(
-                    tr(
-                      'No spouse or children recorded',
-                      'Tiada pasangan atau anak direkodkan',
-                    ),
-                    style: theme.textTheme.bodySmall,
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.person_add_alt, size: 18),
+                    label: Text(tr('Add relative', 'Tambah saudara')),
+                    onPressed: () =>
+                        showPerson(context, focus, onShowInTree: _focus),
                   ),
+                ),
+
                 for (final s in spouses) _chip(s, Icons.favorite_border),
                 for (final k in kids) _chip(k, Icons.child_care),
               ],

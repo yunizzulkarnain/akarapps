@@ -1,0 +1,10 @@
+# For deploying by hand with `npx wrangler deploy` (Claude deploys through
+# the Cloudflare API). Variable GOOGLE_CLIENT_IDS is set on the Worker.
+name = "akarkeluarga-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "akarkeluarga"
+database_id = "40f85409-5ee7-46d8-baba-9f548097aa83"

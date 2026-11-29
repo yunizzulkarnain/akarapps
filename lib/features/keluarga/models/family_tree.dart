@@ -5,7 +5,7 @@ class GDate {
   final int? month; // 1-12
   final int? day;
 
-  /// True for "ABT 1850", "EST 1900", "BEF 1920" etc.
+  /// An estimate ("about 1850"), shown with "~".
   final bool approx;
 
   const GDate(this.year, {this.month, this.day, this.approx = false});
@@ -43,7 +43,7 @@ int yearsBetween(GDate from, GDate to) {
 enum Sex { male, female, unknown }
 
 class Person {
-  final String id; // GEDCOM id, e.g. "@I1@"
+  final String id;
   String name = '';
   Sex sex = Sex.unknown;
   GDate? birth;
@@ -51,11 +51,12 @@ class Person {
   GDate? death;
   String? deathPlace;
 
-  /// The record says this person died, even without a date ("1 DEAT Y").
+  /// Marked as passed away, even without a date.
   bool deathRecorded = false;
+  String notes = '';
 
-  final List<String> parentFamilies = []; // FAMC: families where a child
-  final List<String> ownFamilies = []; // FAMS: families where a spouse
+  final List<String> parentFamilies = []; // families where a child
+  final List<String> ownFamilies = []; // families where a parent/spouse
 
   Person(this.id);
 
@@ -89,7 +90,7 @@ class Person {
 }
 
 class Family {
-  final String id; // e.g. "@F1@"
+  final String id;
   String? husband;
   String? wife;
   final List<String> children = [];
