@@ -62,7 +62,11 @@ class _TodayScreenState extends State<TodayScreen> {
       // In location mode, quietly check if we moved (never shows a prompt).
       if (await ZoneStore.isAuto()) _useLocation(ask: false);
     } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _pickZone());
+      // First launch: try the phone's location first. Only if that fails
+      // (location off, permission denied, no signal) open the zone list.
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!await _useLocation(ask: true) && mounted) _pickZone();
+      });
     }
   }
 
@@ -72,7 +76,10 @@ class _TodayScreenState extends State<TodayScreen> {
       MaterialPageRoute(builder: (_) => ZonePickerScreen(current: _zone)),
     );
     if (code == null) return;
-    if (code == ZonePickerScreen.useLocation) return _useLocation(ask: true);
+    if (code == ZonePickerScreen.useLocation) {
+      await _useLocation(ask: true);
+      return;
+    }
     await ZoneStore.save(code);
     setState(() => _place = null);
     _zone = code;
@@ -81,7 +88,8 @@ class _TodayScreenState extends State<TodayScreen> {
 
   /// Sets zone + town from the phone's location. [ask] = user tapped it,
   /// so permission prompts and error messages are fine.
-  Future<void> _useLocation({required bool ask}) async {
+  /// Returns true if the zone was set from location.
+  Future<bool> _useLocation({required bool ask}) async {
     if (ask && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Mencari lokasi...')));
@@ -89,7 +97,7 @@ class _TodayScreenState extends State<TodayScreen> {
     try {
       final found = await locateZone(ask: ask);
       await ZoneStore.saveAuto(found.zone, found.place);
-      if (!mounted) return;
+      if (!mounted) return true;
       final zoneChanged = found.zone != _zone;
       setState(() {
         _place = found.place;
@@ -101,11 +109,13 @@ class _TodayScreenState extends State<TodayScreen> {
       } else {
         await WidgetSync.push(found.zone, _days, place: found.place);
       }
+      return true;
     } catch (e) {
       if (ask && mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$e')));
       }
+      return false;
     }
   }
 
