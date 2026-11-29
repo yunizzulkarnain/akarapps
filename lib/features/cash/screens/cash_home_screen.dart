@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
@@ -33,7 +34,8 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
   @override
   void initState() {
     super.initState();
-    CashBook.open().then((b) {
+    CashBook.open().then((b) async {
+      await CashCloud.instance.load();
       if (!mounted) return;
       setState(() => _book = b);
       // Sync on open, and a few seconds after every change.
@@ -115,6 +117,39 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
   }
 
   Widget _body(CashBook book) {
+    // The web keeps nothing on the device: data comes from the cloud,
+    // so it needs sign-in and the notes password first.
+    final cloud = CashCloud.instance;
+    if (kIsWeb && (!cloud.loggedIn || !cloud.hasNotesKey)) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr(
+                  'Sign in and enter your notes password to see your data.',
+                  'Log masuk dan masukkan kata laluan nota untuk lihat data anda.',
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () async {
+                  await _go(const CloudScreen());
+                  await _refresh(book);
+                },
+                child: Text(tr('Cloud & Sync', 'Awan & Sync')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (kIsWeb && book.entries.isEmpty && cloud.status.value == 'Sync...') {
+      return const Center(child: CircularProgressIndicator());
+    }
     final monthEntries = inMonth(book.entries, _month).toList();
     final totals = totalsOf(monthEntries);
     final days = groupByDay(monthEntries);

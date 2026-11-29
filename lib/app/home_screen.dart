@@ -43,7 +43,7 @@ class HomeScreen extends StatelessWidget {
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         children: [
-          for (final m in modules)
+          for (final m in visibleModules)
             Card(
               clipBehavior: Clip.antiAlias,
               child: InkWell(

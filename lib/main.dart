@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +10,8 @@ import 'app/modules.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.load();
-  registerDailyJobs(); // background work for all modules; no need to wait
+  // Background work for all modules (Android only); no need to wait.
+  if (!kIsWeb) registerDailyJobs();
   runApp(const AkarApps());
 }
 
@@ -31,6 +33,7 @@ class _AkarAppsState extends State<AkarApps> {
     super.initState();
     // Tapping a home screen widget opens its module directly
     // (the widget sends a link like akarapps://solat).
+    if (kIsWeb) return; // home screen widgets are Android-only
     HomeWidget.initiallyLaunchedFromHomeWidget()
         .then(_openFromWidget)
         .catchError((_) {});
@@ -70,6 +73,18 @@ class _AkarAppsState extends State<AkarApps> {
         useMaterial3: true,
       ),
       home: const HomeScreen(),
+      // On a wide browser window, keep the app phone-width in the middle.
+      builder: kIsWeb
+          ? (context, child) => ColoredBox(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: child,
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

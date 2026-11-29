@@ -71,8 +71,13 @@ class CashBook {
   static CashBook? _shared;
 
   /// The shared book, loaded from disk on first use.
+  /// On the web it starts empty and fills from the cloud (no defaults, so
+  /// nothing extra is pushed); it is kept in memory only.
   static Future<CashBook> open() async {
     if (_shared != null) return _shared!;
+    if (kIsWeb) {
+      return _shared = CashBook._(null, [], [], [], null);
+    }
     final dir = await getApplicationDocumentsDirectory();
     _shared = await loadFrom(File('${dir.path}/akarcash.json'));
     return _shared!;

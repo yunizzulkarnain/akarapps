@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
@@ -443,14 +444,15 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           ),
         ),
       ),
-      // 6. Receipts
-      _Row(
-        label: tr('Receipt', 'Resit'),
-        value: tr('Add photo or file', 'Tambah gambar atau fail'),
-        valueColor: hint,
-        icon: Icons.add_a_photo_outlined,
-        onTap: _addReceipt,
-      ),
+      // 6. Receipts (phone only for now: files are kept on the phone)
+      if (!kIsWeb)
+        _Row(
+          label: tr('Receipt', 'Resit'),
+          value: tr('Add photo or file', 'Tambah gambar atau fail'),
+          valueColor: hint,
+          icon: Icons.add_a_photo_outlined,
+          onTap: _addReceipt,
+        ),
       if (_files.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

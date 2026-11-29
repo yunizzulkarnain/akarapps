@@ -53,18 +53,50 @@ class CashCloud {
     }
   }
 
-  Future<void> signIn() async {
+  /// Goes up when the login state changes (for the web, where sign-in
+  /// finishes through Google's button, not a button of ours).
+  final loginChanged = ValueNotifier<int>(0);
+
+  /// Sets up Google sign-in once. On the web, sign-ins from Google's button
+  /// arrive as events and are finished here.
+  Future<void> prepareGoogle() async {
+    if (_googleReady) return;
+    _googleReady = true;
     final google = GoogleSignIn.instance;
-    if (!_googleReady) {
-      await google.initialize(serverClientId: CloudConfig.googleWebClientId);
-      _googleReady = true;
+    await google.initialize(
+      // Web: the page itself is the Web client. Android: ask Google for a
+      // token meant for the Web client (our Worker checks that).
+      clientId: kIsWeb ? CloudConfig.googleWebClientId : null,
+      serverClientId: kIsWeb ? null : CloudConfig.googleWebClientId,
+    );
+    if (kIsWeb) {
+      google.authenticationEvents.listen((event) async {
+        if (event is GoogleSignInAuthenticationEventSignIn) {
+          try {
+            await _finishLogin(event.user);
+            status.value = '';
+          } catch (e) {
+            status.value = '$e';
+          }
+          loginChanged.value++;
+        }
+      }, onError: (Object e) => status.value = '$e');
     }
-    final account = await google.authenticate();
+  }
+
+  /// Android: opens Google's sign-in sheet.
+  Future<void> signIn() async {
+    await prepareGoogle();
+    final account = await GoogleSignIn.instance.authenticate();
+    await _finishLogin(account);
+  }
+
+  Future<void> _finishLogin(GoogleSignInAccount account) async {
     final idToken = account.authentication.idToken;
     if (idToken == null) {
       throw Exception(tr('Google gave no token', 'Google tidak beri token'));
     }
-    email = await api.login(idToken, 'Android');
+    email = await api.login(idToken, kIsWeb ? 'Web' : 'Android');
     await _storage.write(key: _kToken, value: api.token);
     await _storage.write(key: _kEmail, value: email);
   }
@@ -77,6 +109,7 @@ class CashCloud {
     email = null;
     await _storage.delete(key: _kToken);
     await _storage.delete(key: _kEmail);
+    loginChanged.value++;
   }
 
   /// First time: creates the notes key and saves salt + check in the cloud.

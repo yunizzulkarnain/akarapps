@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:excel/excel.dart' as xl;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../models/cash_models.dart';
 
@@ -246,10 +247,19 @@ Future<MoneyManagerImport> parseInBackground(
   Uint8List bytes,
   List<CashAccount> existingAccounts,
   List<CashCategory> existingCategories,
-) => Isolate.run(
-  () => MoneyManagerImport.parse(
-    MoneyManagerImport.rowsFromXlsx(bytes),
-    existingAccounts: existingAccounts,
-    existingCategories: existingCategories,
-  ),
-);
+) => kIsWeb
+    // The web has no isolates: parse on the page (it pauses for a moment).
+    ? Future(
+        () => MoneyManagerImport.parse(
+          MoneyManagerImport.rowsFromXlsx(bytes),
+          existingAccounts: existingAccounts,
+          existingCategories: existingCategories,
+        ),
+      )
+    : Isolate.run(
+        () => MoneyManagerImport.parse(
+          MoneyManagerImport.rowsFromXlsx(bytes),
+          existingAccounts: existingAccounts,
+          existingCategories: existingCategories,
+        ),
+      );

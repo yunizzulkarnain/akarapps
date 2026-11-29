@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'lang.dart';
@@ -18,6 +19,9 @@ class AppModule {
   /// akarapps://cash/add?cat=x. Return null to open [builder] instead.
   final Widget? Function(Uri link)? linkBuilder;
 
+  /// False = phone only (hidden on the web version at akarapps.pages.dev/hub).
+  final bool onWeb;
+
   String get title => _title();
   String get subtitle => _subtitle();
 
@@ -28,6 +32,7 @@ class AppModule {
     this.icon,
     this.builder, {
     this.linkBuilder,
+    this.onWeb = true,
   });
 
   /// Screens to open for a widget link, bottom first. A deeper link (e.g.
@@ -47,6 +52,9 @@ final modules = <AppModule>[
     () => tr('JAKIM prayer times & widget', 'Waktu solat JAKIM & widget'),
     Icons.access_time,
     (_) => const TodayScreen(),
+    // JAKIM's site cannot be called from a browser page (CORS), and the
+    // widget is Android-only.
+    onWeb: false,
   ),
   AppModule(
     'cash',
@@ -60,6 +68,10 @@ final modules = <AppModule>[
         : null,
   ),
 ];
+
+/// Modules shown on this platform.
+List<AppModule> get visibleModules =>
+    kIsWeb ? modules.where((m) => m.onWeb).toList() : modules;
 
 AppModule? moduleById(String? id) {
   for (final m in modules) {

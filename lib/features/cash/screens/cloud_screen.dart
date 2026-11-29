@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
 
 import '../cloud/cash_cloud.dart';
+import '../cloud/google_button.dart';
 import '../cloud/cloud_config.dart';
 import '../services/cash_book.dart';
 
@@ -27,7 +29,22 @@ class _CloudScreenState extends State<CloudScreen> {
       await cloud.load();
       final b = await CashBook.open();
       if (mounted) setState(() => _book = b);
+      if (kIsWeb) await cloud.prepareGoogle(); // shows Google's button
     }();
+    // Web sign-in finishes in the background: redraw, then sync.
+    cloud.loginChanged.addListener(_onLogin);
+  }
+
+  @override
+  void dispose() {
+    cloud.loginChanged.removeListener(_onLogin);
+    super.dispose();
+  }
+
+  void _onLogin() {
+    if (!mounted) return;
+    setState(() {});
+    if (_book != null) cloud.syncNow(_book!);
   }
 
   Future<void> _run(Future<void> Function() job) async {
@@ -123,6 +140,8 @@ class _CloudScreenState extends State<CloudScreen> {
                           onPressed: _busy ? null : () => _run(cloud.signOut),
                           child: Text(tr('Sign out', 'Log keluar')),
                         )
+                      : kIsWeb
+                      ? SizedBox(width: 220, child: googleWebButton())
                       : FilledButton(
                           onPressed: _busy ? null : () => _run(cloud.signIn),
                           child: Text(
