@@ -24,10 +24,12 @@ class PersonAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = sexColor(person.sex);
     final initial = person.name.isEmpty ? '?' : person.name[0].toUpperCase();
+    final photo = person.photo;
     return CircleAvatar(
       radius: radius,
       backgroundColor: c.withValues(alpha: 0.18),
       foregroundColor: c,
+      foregroundImage: photo == null ? null : NetworkImage(photo),
       child: Text(initial, style: TextStyle(fontSize: radius * 0.9)),
     );
   }

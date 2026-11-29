@@ -85,6 +85,29 @@ class KeluargaApi {
   Future<void> removeMember(String tree, String email) =>
       _send('DELETE', '/trees/$tree/members/${Uri.encodeComponent(email)}');
 
+  /// Uploads a photo (JPEG/PNG/WebP bytes); returns its public URL.
+  Future<String> uploadPhoto(
+    String tree,
+    List<int> bytes,
+    String contentType,
+  ) async {
+    final res = await _http
+        .post(
+          Uri.parse('$baseUrl/trees/$tree/photos'),
+          headers: {
+            'content-type': contentType,
+            if (token != null) 'authorization': 'Bearer $token',
+          },
+          body: bytes,
+        )
+        .timeout(const Duration(seconds: 60));
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw CloudError(res.statusCode, '${data['error'] ?? res.body}');
+    }
+    return data['url'] as String;
+  }
+
   Future<void> push(String tree, List<Map<String, dynamic>> items) =>
       _send('POST', '/trees/$tree/push', {'items': items});
 

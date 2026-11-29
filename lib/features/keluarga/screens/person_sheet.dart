@@ -34,9 +34,6 @@ class _PersonSheet extends StatefulWidget {
 class _PersonSheetState extends State<_PersonSheet> {
   late String _id = widget.start.id;
 
-  Future<void> _go(Widget screen) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
-
   @override
   Widget build(BuildContext context) {
     final store = KeluargaStore.instance;
@@ -172,7 +169,7 @@ class _PersonSheetState extends State<_PersonSheet> {
               FilledButton.icon(
                 icon: const Icon(Icons.edit_outlined),
                 label: Text(tr('Edit', 'Ubah')),
-                onPressed: () => _go(PersonEditScreen(personId: p.id)),
+                onPressed: () => showPersonForm(context, personId: p.id),
               ),
               MenuAnchor(
                 builder: (context, menu, _) => FilledButton.tonalIcon(
@@ -186,7 +183,7 @@ class _PersonSheetState extends State<_PersonSheet> {
                         !(a == AddAs.mother && tree.motherOf(p) != null))
                       MenuItemButton(
                         onPressed: () =>
-                            _go(PersonEditScreen(addAs: a, relative: p)),
+                            showPersonForm(context, addAs: a, relative: p),
                         child: Text(addAsLabel(a)),
                       ),
                 ],

@@ -54,6 +54,7 @@ class Person {
   /// Marked as passed away, even without a date.
   bool deathRecorded = false;
   String notes = '';
+  String? photo; // URL of the profile photo
 
   final List<String> parentFamilies = []; // families where a child
   final List<String> ownFamilies = []; // families where a parent/spouse

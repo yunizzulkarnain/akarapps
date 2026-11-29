@@ -207,7 +207,7 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.person_add),
               label: Text(tr('Add person', 'Tambah orang')),
-              onPressed: () => _go(const PersonEditScreen()),
+              onPressed: () => showPersonForm(context),
             )
           : null,
       bottomNavigationBar: hasPeople
@@ -355,7 +355,7 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
         FilledButton.icon(
           icon: const Icon(Icons.add),
           label: Text(tr('Add yourself', 'Tambah diri anda')),
-          onPressed: () => _go(const PersonEditScreen(isMe: true)),
+          onPressed: () => showPersonForm(context, isMe: true),
         ),
       ],
     );

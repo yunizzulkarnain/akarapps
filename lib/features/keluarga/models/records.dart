@@ -8,7 +8,7 @@ import 'family_tree.dart';
 ///   id, updated (ms), deleted (bool), plus the fields below.
 ///
 /// person: name, sex ('m'/'f'/''), birth, birthPlace, death, deathPlace,
-///         deceased (bool), father, mother (person ids), notes
+///         deceased (bool), father, mother (person ids), notes, photo (URL)
 /// couple: a, b (person ids), married, divorced (bool)
 ///
 /// Dates are text: "1982-10-23", "1982-10", "1982", with "~" in front for
@@ -120,7 +120,8 @@ FamilyTree buildTree(Iterable<Rec> records) {
       ..death = dateFromText(r.str('death'))
       ..deathPlace = r.str('deathPlace')
       ..deathRecorded = r.data['deceased'] == true
-      ..notes = r.str('notes') ?? '';
+      ..notes = r.str('notes') ?? ''
+      ..photo = r.str('photo');
     people[p.id] = p;
   }
 

@@ -21,6 +21,12 @@
 //   DELETE /trees/:id/members/:email                   (owner, or yourself to leave)
 //   POST   /trees/:id/push           {items:[{kind,id,updated,deleted,data}]}
 //   GET    /trees/:id/pull?since=N   -> {items, last, more}
+//   POST   /trees/:id/photos         (body: the JPEG/PNG/WebP image) -> {url}
+//   GET    /p/:tree/:file            the photo (public, cached; the name is
+//                                    random so it cannot be guessed)
+//
+// Photos are kept in the R2 bucket "akarkeluarga-photos" (binding PHOTOS)
+// and served through this Worker with Cloudflare's cache in front.
 //
 // Sync rule: newest "updated" wins. Every saved change gets the next "seq"
 // number in its tree, so a device asks "what changed after seq N?".
@@ -29,6 +35,8 @@ const MAX_PUSH = 500;
 const PULL_PAGE = 1000;
 const MAX_OWNED_TREES = 5;
 const KINDS = ['person', 'couple'];
+const MAX_PHOTO = 2 * 1024 * 1024; // the app shrinks photos well below this
+const PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export default {
   async fetch(request, env) {
@@ -48,6 +56,7 @@ async function route(request, env) {
   const method = request.method;
 
   if (url.pathname === '/health') return json({ ok: true });
+  if (parts[0] === 'p' && parts.length === 3 && method === 'GET') return photo(request, env, parts);
   if (url.pathname === '/auth/google' && method === 'POST') return login(request, env);
 
   const auth = await session(request, env);
@@ -148,6 +157,21 @@ async function route(request, env) {
     return json({ saved: batch.length });
   }
 
+  // /trees/:id/photos
+  if (parts[2] === 'photos' && parts.length === 3 && method === 'POST') {
+    const type = (request.headers.get('content-type') || '').split(';')[0];
+    const ext = PHOTO_TYPES[type];
+    if (!ext) throw new HttpError(415, 'photo must be JPEG, PNG or WebP');
+    const body = await request.arrayBuffer();
+    if (body.byteLength > MAX_PHOTO) throw new HttpError(413, 'photo too big');
+    const file = `${hex(crypto.getRandomValues(new Uint8Array(16)))}.${ext}`;
+    await env.PHOTOS.put(`${tree}/${file}`, body, {
+      httpMetadata: { contentType: type },
+      customMetadata: { by: user },
+    });
+    return json({ url: `${url.origin}/p/${tree}/${file}` });
+  }
+
   // /trees/:id/pull
   if (parts[2] === 'pull' && method === 'GET') {
     const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
@@ -162,6 +186,29 @@ async function route(request, env) {
   }
 
   throw new HttpError(404, 'not found');
+}
+
+// A photo from R2, through Cloudflare's edge cache. Files never change
+// (a new photo gets a new name), so they can be cached for a year.
+async function photo(request, env, parts) {
+  const cache = caches.default;
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const [, tree, file] = parts;
+  if (!/^[0-9a-f]{32}\.(jpg|png|webp)$/.test(file) || !/^[0-9a-f]{24}$/.test(tree)) {
+    throw new HttpError(404, 'not found');
+  }
+  const obj = await env.PHOTOS.get(`${tree}/${file}`);
+  if (!obj) throw new HttpError(404, 'not found');
+  const res = new Response(obj.body, {
+    headers: {
+      'content-type': obj.httpMetadata?.contentType || 'image/jpeg',
+      'cache-control': 'public, max-age=31536000, immutable',
+      'access-control-allow-origin': '*',
+    },
+  });
+  await cache.put(request, res.clone());
+  return res;
 }
 
 async function roleIn(env, tree, user) {

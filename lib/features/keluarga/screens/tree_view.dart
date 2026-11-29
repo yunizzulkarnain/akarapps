@@ -4,12 +4,14 @@ import '../../../app/lang.dart';
 import '../models/family_tree.dart';
 import '../services/keluarga_store.dart';
 import 'common.dart';
+import 'person_edit_screen.dart';
 import 'person_sheet.dart';
 
-/// Ancestor tree: the chosen person on the left, parents to the right,
-/// grandparents further right, like MyHeritage's "pedigree" view.
-/// Above it: their spouse and children, to walk down the tree.
-/// Drag to move, pinch (or ctrl + scroll) to zoom.
+/// The interactive family tree, built around one person (you at first):
+/// - to the right: parents, grandparents, ... (missing ones are "+" cards)
+/// - below: spouse, children and siblings, each row ending with a "+" card.
+/// Tap a person for details; double-tap to move the tree onto them.
+/// Tap a "+" card to add someone. Drag to move, pinch to zoom.
 class TreeView extends StatefulWidget {
   const TreeView({super.key});
 
@@ -21,9 +23,11 @@ class TreeViewState extends State<TreeView> {
   String? _focusId;
   final _view = TransformationController();
 
-  static const _maxDepth = 5; // generations shown, including the focus
+  static const _maxDepth = 5; // generations shown to the right
+  static const _plusDepth = 3; // "+ parent" cards up to great-grandparents
+  static const _cardWidth = 170.0;
 
-  /// Centres the tree on [p] (used by "Show in tree").
+  /// Moves the tree onto [p] (used by "Show in tree").
   void focusOn(Person p) => _focus(p);
 
   void _focus(Person p) => setState(() {
@@ -31,59 +35,66 @@ class TreeViewState extends State<TreeView> {
     _view.value = Matrix4.identity();
   });
 
+  void _add(AddAs a, Person relative) =>
+      showPersonForm(context, addAs: a, relative: relative);
+
   @override
   Widget build(BuildContext context) {
     final store = KeluargaStore.instance;
     final tree = store.tree;
     final focus = tree.person(_focusId) ?? store.me!;
     final theme = Theme.of(context);
-    final spouses = tree.spousesOf(focus);
-    final kids = tree.childrenOf(focus);
 
     return Column(
       children: [
-        Material(
-          color: theme.colorScheme.surfaceContainerLow,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            child: Row(
-              children: [
-                if (focus.id != store.meId)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(
-                      avatar: const Icon(Icons.home_outlined, size: 18),
-                      label: Text(tr('Me', 'Saya')),
-                      onPressed: () => _focus(store.me!),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    avatar: const Icon(Icons.person_add_alt, size: 18),
-                    label: Text(tr('Add relative', 'Tambah saudara')),
-                    onPressed: () =>
-                        showPerson(context, focus, onShowInTree: _focus),
-                  ),
-                ),
-
-                for (final s in spouses) _chip(s, Icons.favorite_border),
-                for (final k in kids) _chip(k, Icons.child_care),
-              ],
+        if (focus.id != store.meId)
+          Material(
+            color: theme.colorScheme.surfaceContainerLow,
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.home_outlined),
+              title: Text(tr('Back to me', 'Kembali kepada saya')),
+              onTap: () => _focus(store.me!),
             ),
           ),
-        ),
         Expanded(
           child: InteractiveViewer(
             transformationController: _view,
             constrained: false,
             minScale: 0.3,
             maxScale: 2,
-            boundaryMargin: const EdgeInsets.all(200),
+            boundaryMargin: const EdgeInsets.all(300),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _branch(focus, 1, isFocus: true),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _section(
+                    tr('Parents & grandparents', 'Ibu bapa & datuk nenek'),
+                  ),
+                  _branch(focus, 1, isFocus: true),
+                  const SizedBox(height: 20),
+                  _row(
+                    tr('Spouse', 'Pasangan'),
+                    tree.spousesOf(focus),
+                    AddAs.spouse,
+                    focus,
+                    couple: true,
+                  ),
+                  _row(
+                    tr('Children', 'Anak'),
+                    tree.childrenOf(focus),
+                    AddAs.child,
+                    focus,
+                  ),
+                  _row(
+                    tr('Brothers & sisters', 'Adik-beradik'),
+                    tree.siblingsOf(focus),
+                    AddAs.sibling,
+                    focus,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -91,26 +102,80 @@ class TreeViewState extends State<TreeView> {
     );
   }
 
-  Widget _chip(Person p, IconData icon) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: ActionChip(
-      avatar: Icon(icon, size: 18, color: sexColor(p.sex)),
-      label: Text(p.name),
-      onPressed: () => _focus(p),
+  Widget _section(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
     ),
   );
 
-  /// One person and, to the right, their parents' branches.
+  /// A row of people (spouses, children, ...) ending with a "+" card.
+  Widget _row(
+    String title,
+    List<Person> people,
+    AddAs addAs,
+    Person focus, {
+    bool couple = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _section(title),
+          Row(
+            children: [
+              for (final p in people)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: _card(
+                    p,
+                    false,
+                    detail: couple ? _marriage(focus, p) : null,
+                  ),
+                ),
+              _plus(
+                addAs == AddAs.sibling
+                    ? tr('Brother / sister', 'Adik-beradik')
+                    : addAsLabel(addAs),
+                () => _add(addAs, focus),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _marriage(Person a, Person b) {
+    final rec = KeluargaStore.instance.coupleOf(a.id, b.id);
+    final d = rec?.str('married');
+    return d == null ? null : '♥ ${d.split('-').first}';
+  }
+
+  /// One person and, to the right, their two parent slots.
   Widget _branch(Person p, int depth, {bool isFocus = false}) {
     final tree = KeluargaStore.instance.tree;
-    final parents = depth < _maxDepth
-        ? [?tree.fatherOf(p), ?tree.motherOf(p)]
-        : const <Person>[];
     final card = _card(p, isFocus);
-    if (parents.isEmpty) return card;
+    if (depth >= _maxDepth) return card;
+    final father = tree.fatherOf(p), mother = tree.motherOf(p);
+    final showPlus = depth <= _plusDepth;
+    final slots = <Widget>[
+      if (father != null)
+        _branch(father, depth + 1)
+      else if (showPlus)
+        _plus(tr('Father', 'Bapa'), () => _add(AddAs.father, p)),
+      if (mother != null)
+        _branch(mother, depth + 1)
+      else if (showPlus)
+        _plus(tr('Mother', 'Ibu'), () => _add(AddAs.mother, p)),
+    ];
+    if (slots.isEmpty) return card;
     return IntrinsicHeight(
       child: Row(
-        // Stretch so the connector gets the full height; Center keeps the
+        // Stretch so the lines get the full height; Center keeps the
         // card itself small.
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -119,7 +184,7 @@ class TreeViewState extends State<TreeView> {
             width: 28,
             child: CustomPaint(
               painter: _Lines(
-                parents.length,
+                slots.length,
                 Theme.of(context).colorScheme.outlineVariant,
               ),
             ),
@@ -127,13 +192,13 @@ class TreeViewState extends State<TreeView> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final x in parents)
+              for (final s in slots)
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: _branch(x, depth + 1),
+                      child: s,
                     ),
                   ),
                 ),
@@ -144,11 +209,12 @@ class TreeViewState extends State<TreeView> {
     );
   }
 
-  Widget _card(Person p, bool isFocus) {
+  Widget _card(Person p, bool isFocus, {String? detail}) {
     final theme = Theme.of(context);
     final c = sexColor(p.sex);
+    final sub = [if (p.lifeSpan.isNotEmpty) p.lifeSpan, ?detail].join('  ');
     return SizedBox(
-      width: 170,
+      width: _cardWidth,
       child: Card(
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -158,11 +224,12 @@ class TreeViewState extends State<TreeView> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => showPerson(context, p, onShowInTree: _focus),
+          onDoubleTap: () => _focus(p),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
               children: [
-                PersonAvatar(p, radius: 16),
+                PersonAvatar(p, radius: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -175,8 +242,8 @@ class TreeViewState extends State<TreeView> {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge,
                       ),
-                      if (p.lifeSpan.isNotEmpty)
-                        Text(p.lifeSpan, style: theme.textTheme.bodySmall),
+                      if (sub.isNotEmpty)
+                        Text(sub, style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
@@ -187,11 +254,33 @@ class TreeViewState extends State<TreeView> {
       ),
     );
   }
+
+  /// A dashed-looking "+ Father" card that opens the add form.
+  Widget _plus(String label, VoidCallback onTap) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: _cardWidth,
+      height: 54,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          side: BorderSide(color: theme.colorScheme.outlineVariant),
+          foregroundColor: theme.colorScheme.onSurfaceVariant,
+          alignment: Alignment.centerLeft,
+        ),
+        icon: const Icon(Icons.add),
+        label: Text(label, overflow: TextOverflow.ellipsis),
+        onPressed: onTap,
+      ),
+    );
+  }
 }
 
-/// Connector: a line from the child card, splitting to each parent.
-/// Parents sit in equal-height slots, so their middles are at 1/4 and 3/4
-/// of the height (or 1/2 when only one parent is known).
+/// Connector: a line from the child card, splitting to each parent slot.
+/// Slots have equal height, so their middles are at 1/4 and 3/4 of the
+/// height (or 1/2 when there is one).
 class _Lines extends CustomPainter {
   final int count;
   final Color color;

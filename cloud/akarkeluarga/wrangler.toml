@@ -8,3 +8,7 @@ compatibility_date = "2026-11-01"
 binding = "DB"
 database_name = "akarkeluarga"
 database_id = "40f85409-5ee7-46d8-baba-9f548097aa83"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "akarkeluarga-photos"

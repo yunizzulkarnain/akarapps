@@ -1,10 +1,12 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../cloud/keluarga_cloud.dart';
 import '../models/family_tree.dart';
 import '../models/records.dart';
 import '../services/keluarga_store.dart';
-import 'common.dart';
 
 /// Ways to add a new person next to someone already in the tree.
 enum AddAs { father, mother, spouse, child, sibling }
@@ -17,16 +19,43 @@ String addAsLabel(AddAs a) => switch (a) {
   AddAs.sibling => tr('Brother or sister', 'Adik-beradik'),
 };
 
-/// Add or edit one person. For a new person, [addAs] + [relative] say how
-/// they are linked (e.g. "father of Ali"); [isMe] marks the first person.
-class PersonEditScreen extends StatefulWidget {
-  final String? personId; // null = new person
+/// Opens the add/edit form as a pop-up sheet. For a new person, [addAs] +
+/// [relative] say how they are linked ("father of Ali"); [isMe] marks the
+/// first person as "me". Only the name is required.
+Future<void> showPersonForm(
+  BuildContext context, {
+  String? personId,
+  AddAs? addAs,
+  Person? relative,
+  bool isMe = false,
+}) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => Padding(
+      // Lift the form above the keyboard.
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: _PersonForm(
+        personId: personId,
+        addAs: addAs,
+        relative: relative,
+        isMe: isMe,
+      ),
+    ),
+  );
+}
+
+class _PersonForm extends StatefulWidget {
+  final String? personId;
   final AddAs? addAs;
   final Person? relative;
   final bool isMe;
 
-  const PersonEditScreen({
-    super.key,
+  const _PersonForm({
     this.personId,
     this.addAs,
     this.relative,
@@ -34,10 +63,10 @@ class PersonEditScreen extends StatefulWidget {
   });
 
   @override
-  State<PersonEditScreen> createState() => _PersonEditScreenState();
+  State<_PersonForm> createState() => _PersonFormState();
 }
 
-class _PersonEditScreenState extends State<PersonEditScreen> {
+class _PersonFormState extends State<_PersonForm> {
   final store = KeluargaStore.instance;
   late final Map<String, dynamic> _data;
   final _form = GlobalKey<FormState>();
@@ -55,6 +84,8 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
     text: _data['deathPlace'] as String?,
   );
   late final _notes = TextEditingController(text: _data['notes'] as String?);
+  bool _more = false; // show the optional fields
+  bool _uploading = false;
 
   bool get _isNew => widget.personId == null;
 
@@ -67,45 +98,78 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
     _data = existing == null
         ? {'id': newId('p')}
         : Map<String, dynamic>.of(existing.data);
-    if (_isNew) {
-      final r = widget.relative;
-      switch (widget.addAs) {
-        case AddAs.father:
-          _data['sex'] = 'm';
-        case AddAs.mother:
-          _data['sex'] = 'f';
-        case AddAs.spouse:
-          if (r?.isMale == true) _data['sex'] = 'f';
-          if (r?.isFemale == true) _data['sex'] = 'm';
-        case AddAs.child:
-          final spouses = store.tree.spousesOf(r!);
-          final other = spouses.length == 1 ? spouses.first : null;
-          for (final parent in [r, ?other]) {
-            if (parent.isFemale) {
-              _data['mother'] = parent.id;
-            } else {
-              _data['father'] = parent.id;
-            }
-          }
-        case AddAs.sibling:
-          final rec = store.rec('person', r!.id)!;
-          _data['father'] = rec.str('father');
-          _data['mother'] = rec.str('mother');
-        case null:
-      }
+    // Editing someone with details filled in: show all fields.
+    _more = existing != null && _data.keys.length > 5;
+    if (!_isNew) return;
+    final r = widget.relative;
+    switch (widget.addAs) {
+      case AddAs.father:
+        _data['sex'] = 'm';
+      case AddAs.mother:
+        _data['sex'] = 'f';
+      case AddAs.spouse:
+        if (r?.isMale == true) _data['sex'] = 'f';
+        if (r?.isFemale == true) _data['sex'] = 'm';
+      case AddAs.child:
+        final spouses = store.tree.spousesOf(r!);
+        final other = spouses.length == 1 ? spouses.first : null;
+        for (final parent in [r, ?other]) {
+          _data[parent.isFemale ? 'mother' : 'father'] = parent.id;
+        }
+      case AddAs.sibling:
+        final rec = store.rec('person', r!.id)!;
+        _data['father'] = rec.str('father');
+        _data['mother'] = rec.str('mother');
+      case null:
     }
   }
 
-  /// Checks a date box; returns an error text or null.
   String? _checkDate(String? v) {
     try {
       parseDateInput(v ?? '');
       return null;
     } on FormatException {
       return tr(
-        'Use day/month/year, month/year or year',
-        'Guna hari/bulan/tahun, bulan/tahun atau tahun',
+        'Use the calendar, or type 23/10/1982, 10/1982 or 1982',
+        'Guna kalendar, atau taip 23/10/1982, 10/1982 atau 1982',
       );
+    }
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 800, // small enough to load fast, sharp enough for a face
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+    if (file == null) return;
+    setState(() => _uploading = true);
+    try {
+      final bytes = await file.readAsBytes();
+      final name = file.name.toLowerCase();
+      final type =
+          (file.mimeType ?? '').contains('png') || name.endsWith('.png')
+          ? 'image/png'
+          : (file.mimeType ?? '').contains('webp') || name.endsWith('.webp')
+          ? 'image/webp'
+          : 'image/jpeg';
+      final url = await KeluargaCloud.instance.api.uploadPhoto(
+        store.treeId!,
+        bytes,
+        type,
+      );
+      setState(() => _data['photo'] = url);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Photo upload failed: $e', 'Gagal muat naik: $e')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
@@ -130,18 +194,17 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
             store.rec('person', r.id)!.data,
           );
           final key = widget.addAs == AddAs.father ? 'father' : 'mother';
-          final otherKey = key == 'father' ? 'mother' : 'father';
           child[key] = id;
           await store.put('person', child);
-          final other = child[otherKey] as String?;
-          if (other != null) await store.ensureCouple(id, other);
+          final other = child[key == 'father' ? 'mother' : 'father'];
+          if (other is String) await store.ensureCouple(id, other);
         case AddAs.spouse:
           await store.ensureCouple(r.id, id);
         default:
       }
     }
     if (widget.isMe) await store.setMe(id);
-    if (mounted) Navigator.pop(context, id);
+    if (mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
@@ -175,23 +238,25 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
   @override
   Widget build(BuildContext context) {
     final r = widget.relative;
-    final title = _isNew
-        ? (widget.addAs != null && r != null
-              ? tr(
-                  'Add ${addAsLabel(widget.addAs!).toLowerCase()} of ${r.name}',
-                  'Tambah ${addAsLabel(widget.addAs!).toLowerCase()} ${r.name}',
-                )
-              : widget.isMe
-              ? tr('Add yourself', 'Tambah diri anda')
-              : tr('Add person', 'Tambah orang'))
-        : tr('Edit', 'Ubah');
+    final theme = Theme.of(context);
+    final title = !_isNew
+        ? tr('Edit', 'Ubah')
+        : widget.addAs != null && r != null
+        ? tr(
+            'Add ${addAsLabel(widget.addAs!).toLowerCase()} of ${r.name}',
+            'Tambah ${addAsLabel(widget.addAs!).toLowerCase()} ${r.name}',
+          )
+        : widget.isMe
+        ? tr('Add yourself', 'Tambah diri anda')
+        : tr('Add person', 'Tambah orang');
     final deceased = _data['deceased'] == true;
     final id = _data['id'] as String;
     final others = store.tree.people.values.where((p) => p.id != id).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
+    final photo = _data['photo'] as String?;
 
-    Widget parentPicker(String key, String label, Sex sex) {
-      final options = others.where((p) => p.sex != _opposite(sex)).toList();
+    Widget parentPicker(String key, String label, Sex notSex) {
+      final options = others.where((p) => p.sex != notSex).toList();
       final value = options.any((p) => p.id == _data[key])
           ? _data[key] as String
           : null;
@@ -208,61 +273,88 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          if (!_isNew)
-            IconButton(
-              tooltip: tr('Remove', 'Buang'),
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
-            ),
-        ],
-      ),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            TextFormField(
-              controller: _name,
-              autofocus: _isNew,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: tr('Full name', 'Nama penuh'),
-              ),
-              validator: (v) => (v ?? '').trim().isEmpty
-                  ? tr('Name needed', 'Nama diperlukan')
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'm', label: Text(tr('Male', 'Lelaki'))),
-                ButtonSegment(
-                  value: 'f',
-                  label: Text(tr('Female', 'Perempuan')),
+    return Form(
+      key: _form,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+              if (!_isNew)
+                IconButton(
+                  tooltip: tr('Remove', 'Buang'),
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _delete,
                 ),
-              ],
-              emptySelectionAllowed: true,
-              selected: {?_data['sex'] as String?},
-              onSelectionChanged: (s) =>
-                  setState(() => _data['sex'] = s.firstOrNull),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _birth,
-              keyboardType: TextInputType.datetime,
-              decoration: InputDecoration(
-                labelText: tr('Date of birth', 'Tarikh lahir'),
-                hintText: tr(
-                  'e.g. 23/10/1982 or 1950 or ~1850',
-                  'cth. 23/10/1982 atau 1950 atau ~1850',
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _photoButton(photo),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _name,
+                      autofocus: _isNew,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        labelText: tr('Full name *', 'Nama penuh *'),
+                      ),
+                      validator: (v) => (v ?? '').trim().isEmpty
+                          ? tr('Name needed', 'Nama diperlukan')
+                          : null,
+                      onFieldSubmitted: (_) => _save(),
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<String>(
+                      segments: [
+                        ButtonSegment(
+                          value: 'm',
+                          label: Text(tr('Male', 'Lelaki')),
+                        ),
+                        ButtonSegment(
+                          value: 'f',
+                          label: Text(tr('Female', 'Perempuan')),
+                        ),
+                      ],
+                      emptySelectionAllowed: true,
+                      showSelectedIcon: false,
+                      selected: {?_data['sex'] as String?},
+                      onSelectionChanged: (s) =>
+                          setState(() => _data['sex'] = s.firstOrNull),
+                    ),
+                  ],
                 ),
               ),
-              validator: _checkDate,
+            ],
+          ),
+          const SizedBox(height: 8),
+          DateField(
+            controller: _birth,
+            label: tr('Date of birth', 'Tarikh lahir'),
+            validator: _checkDate,
+          ),
+          if (!_more)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.expand_more),
+                label: Text(
+                  tr(
+                    'More: place, passed away, parents, notes',
+                    'Lagi: tempat, meninggal, ibu bapa, catatan',
+                  ),
+                ),
+                onPressed: () => setState(() => _more = true),
+              ),
             ),
+          if (_more) ...[
             TextFormField(
               controller: _birthPlace,
               textCapitalization: TextCapitalization.words,
@@ -271,7 +363,6 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
                 hintText: tr('e.g. Gombak, Selangor', 'cth. Gombak, Selangor'),
               ),
             ),
-            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(tr('Passed away', 'Telah meninggal dunia')),
@@ -279,12 +370,9 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
               onChanged: (v) => setState(() => _data['deceased'] = v),
             ),
             if (deceased) ...[
-              TextFormField(
+              DateField(
                 controller: _death,
-                keyboardType: TextInputType.datetime,
-                decoration: InputDecoration(
-                  labelText: tr('Date of death', 'Tarikh meninggal'),
-                ),
+                label: tr('Date of death', 'Tarikh meninggal'),
                 validator: _checkDate,
               ),
               TextFormField(
@@ -295,16 +383,15 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 16),
             if (widget.addAs != AddAs.father &&
                 widget.addAs != AddAs.mother) ...[
-              parentPicker('father', tr('Father', 'Bapa'), Sex.male),
-              parentPicker('mother', tr('Mother', 'Ibu'), Sex.female),
+              parentPicker('father', tr('Father', 'Bapa'), Sex.female),
+              parentPicker('mother', tr('Mother', 'Ibu'), Sex.male),
             ],
-            const SizedBox(height: 8),
             TextFormField(
               controller: _notes,
               maxLines: 3,
+              minLines: 1,
               decoration: InputDecoration(
                 labelText: tr('Notes', 'Catatan'),
                 hintText: tr(
@@ -313,20 +400,122 @@ class _PersonEditScreenState extends State<PersonEditScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: _save, child: Text(tr('Save', 'Simpan'))),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _uploading ? null : _save,
+            child: Text(tr('Save', 'Simpan')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _photoButton(String? photo) {
+    final theme = Theme.of(context);
+    return MenuAnchor(
+      builder: (context, menu, _) => InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _uploading
+            ? null
+            : () => menu.isOpen ? menu.close() : menu.open(),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CircleAvatar(
+              radius: 40,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              foregroundImage: photo == null ? null : NetworkImage(photo),
+              child: const Icon(Icons.add_a_photo_outlined),
+            ),
+            if (_uploading) const CircularProgressIndicator(),
           ],
         ),
       ),
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.photo_library_outlined),
+          onPressed: () => _pickPhoto(ImageSource.gallery),
+          child: Text(tr('Choose photo', 'Pilih gambar')),
+        ),
+        if (!kIsWeb)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.photo_camera_outlined),
+            onPressed: () => _pickPhoto(ImageSource.camera),
+            child: Text(tr('Take photo', 'Ambil gambar')),
+          ),
+        if (photo != null)
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.hide_image_outlined),
+            onPressed: () => setState(() => _data.remove('photo')),
+            child: Text(tr('Remove photo', 'Buang gambar')),
+          ),
+      ],
     );
   }
 }
 
-Sex _opposite(Sex s) => switch (s) {
-  Sex.male => Sex.female,
-  Sex.female => Sex.male,
-  Sex.unknown => Sex.unknown,
-};
+/// A date box: pick from the calendar, or type a partial date for old
+/// records ("1907", "10/1951", "~1850").
+class DateField extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final FormFieldValidator<String>? validator;
+
+  const DateField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.validator,
+  });
+
+  Future<void> _pick(BuildContext context) async {
+    GDate? current;
+    try {
+      current = parseDateInput(controller.text);
+    } on FormatException {
+      current = null;
+    }
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current == null
+          ? DateTime(now.year - 30)
+          : current.asDateTime,
+      firstDate: DateTime(1700),
+      lastDate: now,
+      initialEntryMode: DatePickerEntryMode.calendar,
+      initialDatePickerMode: current == null
+          ? DatePickerMode
+                .year // jump to the year first
+          : DatePickerMode.day,
+    );
+    if (picked != null) {
+      controller.text = '${picked.day}/${picked.month}/${picked.year}';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.datetime,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: tr(
+          'dd/mm/yyyy, or just the year',
+          'hh/bb/tttt, atau tahun sahaja',
+        ),
+        suffixIcon: IconButton(
+          tooltip: tr('Calendar', 'Kalendar'),
+          icon: const Icon(Icons.calendar_month_outlined),
+          onPressed: () => _pick(context),
+        ),
+      ),
+      validator: validator,
+    );
+  }
+}
 
 /// Edit the marriage date / divorce of [a] and [b].
 Future<void> editCouple(BuildContext context, Person a, Person b) async {
@@ -339,34 +528,37 @@ Future<void> editCouple(BuildContext context, Person a, Person b) async {
     text: dateInputText(dateFromText(data['married'] as String?)),
   );
   var divorced = data['divorced'] == true;
-  String? error;
+  final formKey = GlobalKey<FormState>();
   final result = await showDialog<String>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, setState) => AlertDialog(
         title: Text('${a.name} & ${b.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: date,
-              keyboardType: TextInputType.datetime,
-              decoration: InputDecoration(
-                labelText: tr('Date of marriage', 'Tarikh berkahwin'),
-                hintText: tr(
-                  'e.g. 5/5/1980 or 1949',
-                  'cth. 5/5/1980 atau 1949',
-                ),
-                errorText: error,
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DateField(
+                controller: date,
+                label: tr('Date of marriage', 'Tarikh berkahwin'),
+                validator: (v) {
+                  try {
+                    parseDateInput(v ?? '');
+                    return null;
+                  } on FormatException {
+                    return tr('Not a date', 'Bukan tarikh');
+                  }
+                },
               ),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr('Divorced', 'Bercerai')),
-              value: divorced,
-              onChanged: (v) => setState(() => divorced = v!),
-            ),
-          ],
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Divorced', 'Bercerai')),
+                value: divorced,
+                onChanged: (v) => setState(() => divorced = v!),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -375,12 +567,7 @@ Future<void> editCouple(BuildContext context, Person a, Person b) async {
           ),
           FilledButton(
             onPressed: () {
-              try {
-                parseDateInput(date.text);
-                Navigator.pop(c, 'save');
-              } on FormatException {
-                setState(() => error = tr('Not a date', 'Bukan tarikh'));
-              }
+              if (formKey.currentState!.validate()) Navigator.pop(c, 'save');
             },
             child: Text(tr('Save', 'Simpan')),
           ),
@@ -396,13 +583,3 @@ Future<void> editCouple(BuildContext context, Person a, Person b) async {
     await store.remove('couple', rec.id);
   }
 }
-
-/// Small helper for screens: the colour dot + name of a person.
-Widget personLabel(Person p) => Row(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    PersonAvatar(p, radius: 10),
-    const SizedBox(width: 6),
-    Text(p.name),
-  ],
-);
