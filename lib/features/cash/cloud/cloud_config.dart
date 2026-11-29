@@ -4,7 +4,7 @@
 class CloudConfig {
   /// The Cloudflare Worker (cloud/akarcash/worker.js).
   /// Empty = cloud sync not set up yet.
-  static const workerUrl = '';
+  static const workerUrl = 'https://akarcash-api.xntr.workers.dev';
 
   /// Google Cloud "Web application" OAuth client ID. Android sign-in uses it
   /// as serverClientId so Google's token is meant for our Worker.

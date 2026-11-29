@@ -137,8 +137,13 @@ async function verifyGoogleToken(idToken, env) {
   if (typeof idToken !== 'string') throw new HttpError(400, 'missing idToken');
   const [h, p, s] = idToken.split('.');
   if (!s) throw new HttpError(401, 'bad token');
-  const header = JSON.parse(b64urlText(h));
-  const claims = JSON.parse(b64urlText(p));
+  let header, claims;
+  try {
+    header = JSON.parse(b64urlText(h));
+    claims = JSON.parse(b64urlText(p));
+  } catch {
+    throw new HttpError(401, 'bad token');
+  }
   if (header.alg !== 'RS256') throw new HttpError(401, 'bad token');
 
   if (!jwksCache || jwksCache.expires < Date.now()) {
@@ -152,7 +157,7 @@ async function verifyGoogleToken(idToken, env) {
   );
   const ok = await crypto.subtle.verify(
     'RSASSA-PKCS1-v1_5', key, b64urlBytes(s), new TextEncoder().encode(`${h}.${p}`),
-  );
+  ).catch(() => false);
   if (!ok) throw new HttpError(401, 'bad signature');
 
   const now = Date.now() / 1000;
