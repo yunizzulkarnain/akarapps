@@ -1,0 +1,41 @@
+# Daily backup of the AkarCash cloud database (Cloudflare D1 "akarcash")
+# to the private R2 bucket "akarcash-backups".
+#
+#   daily/YYYY-MM-DD.sql.gz    every day; R2 deletes these after 60 days
+#   monthly/YYYY-MM.sql.gz     on the 1st of each month; kept for good
+#
+# The file is a full SQL dump. Notes and descriptions inside it are still
+# encrypted with the notes password, so the backup is as private as D1.
+#
+# Restore (on a laptop, into an EMPTY database):
+#   gunzip 2026-11-29.sql.gz
+#   npx wrangler d1 execute akarcash --remote --file=2026-11-29.sql
+#
+# Needs the repo secret CLOUDFLARE_API_TOKEN with "D1: Edit" and
+# "Workers R2 Storage: Edit" (besides "Cloudflare Pages: Edit" for the web).
+name: Daily backup
+on:
+  schedule:
+    - cron: "43 18 * * *" # 02:43 in Malaysia
+  workflow_dispatch:
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 8945e303fc971034d53d31d475ab2532
+    steps:
+      - name: Export D1
+        run: |
+          npx -y wrangler@4 d1 export akarcash --remote --output akarcash.sql
+          gzip -9 akarcash.sql
+          ls -l akarcash.sql.gz
+      - name: Upload to R2
+        run: |
+          DAY=$(TZ=Asia/Kuala_Lumpur date +%F)
+          npx -y wrangler@4 r2 object put "akarcash-backups/daily/$DAY.sql.gz" \
+            --file akarcash.sql.gz --content-type application/gzip --remote
+          if [ "$(TZ=Asia/Kuala_Lumpur date +%d)" = "01" ]; then
+            npx -y wrangler@4 r2 object put "akarcash-backups/monthly/$(TZ=Asia/Kuala_Lumpur date +%Y-%m).sql.gz" \
+              --file akarcash.sql.gz --content-type application/gzip --remote
+          fi
