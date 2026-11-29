@@ -94,8 +94,18 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       ),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
-          : _body(book),
+          // Redraw after any save: here, from the widget, or from sync.
+          : ValueListenableBuilder(
+              valueListenable: book.changes,
+              builder: (context, _, _) => _body(book),
+            ),
     );
+  }
+
+  /// Swipe down: sync with the cloud (if set up), then redraw.
+  Future<void> _refresh(CashBook book) async {
+    await CashCloud.instance.syncNow(book);
+    if (mounted) setState(() {});
   }
 
   Widget _body(CashBook book) {
@@ -130,18 +140,26 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
         ),
         const Divider(height: 16),
         Expanded(
-          child: days.isEmpty
-              ? Center(
-                  child: Text(
-                    tr('No entries this month', 'Tiada rekod bulan ini'),
+          child: RefreshIndicator(
+            onRefresh: () => _refresh(book),
+            child: ListView(
+              // Always scrollable, so swipe-down works on short lists too.
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 88),
+              children: [
+                if (days.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(48),
+                    child: Center(
+                      child: Text(
+                        tr('No entries this month', 'Tiada rekod bulan ini'),
+                      ),
+                    ),
                   ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.only(bottom: 88),
-                  children: [
-                    for (final d in days) ..._day(book, d.key, d.value),
-                  ],
-                ),
+                for (final d in days) ..._day(book, d.key, d.value),
+              ],
+            ),
+          ),
         ),
       ],
     );

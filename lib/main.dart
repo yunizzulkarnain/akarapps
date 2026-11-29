@@ -40,9 +40,14 @@ class _AkarAppsState extends State<AkarApps> {
   void _openFromWidget(Uri? uri) {
     final module = moduleById(uri?.host);
     if (uri == null || module == null) return;
-    _nav.currentState?.push(
-      MaterialPageRoute(builder: (c) => module.screenFor(c, uri)),
-    );
+    final nav = _nav.currentState;
+    if (nav == null) return;
+    // Start from the AkarApps home, then open the module (and the deeper
+    // screen, if any) on top. Avoids piling up copies of the same screens.
+    nav.popUntil((route) => route.isFirst);
+    for (final screen in module.screensFor(uri)) {
+      nav.push(MaterialPageRoute(builder: screen));
+    }
   }
 
   @override

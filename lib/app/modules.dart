@@ -30,9 +30,13 @@ class AppModule {
     this.linkBuilder,
   });
 
-  /// The screen to open for a widget link.
-  Widget screenFor(BuildContext context, Uri link) =>
-      linkBuilder?.call(link) ?? builder(context);
+  /// Screens to open for a widget link, bottom first. A deeper link (e.g.
+  /// "add entry") opens on top of the module's main screen, so saving or
+  /// going back lands in the module, not on the AkarApps home.
+  List<WidgetBuilder> screensFor(Uri link) {
+    final deeper = linkBuilder?.call(link);
+    return [builder, if (deeper != null) (_) => deeper];
+  }
 }
 
 /// All modules. To add a tool: make a folder in `lib/features/` and add a line here.

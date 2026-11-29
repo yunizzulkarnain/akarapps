@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/defaults.dart';
@@ -28,6 +29,10 @@ class CashBook {
 
   /// When the last sync finished (ms), 0 = never.
   int lastSyncAt;
+
+  /// Goes up after every save (local change or sync), so open screens can
+  /// redraw themselves.
+  final changes = ValueNotifier<int>(0);
 
   /// Called after every local change (used to start a sync soon).
   void Function()? onLocalChange;
@@ -119,10 +124,14 @@ class CashBook {
 
   Future<void> _save() async {
     final file = _file;
-    if (file == null) return;
+    if (file == null) {
+      changes.value++;
+      return;
+    }
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(jsonEncode(toJson()), flush: true);
     await tmp.rename(file.path);
+    changes.value++;
     await CashWidgetSync.push(this);
   }
 
