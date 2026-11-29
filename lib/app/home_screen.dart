@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'about_screen.dart';
 import 'lang.dart';
 import 'language_picker.dart';
 import 'modules.dart';
@@ -28,6 +29,14 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: tr('About', 'Tentang'),
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AboutScreen()),
+            ),
+          ),
           IconButton(
             tooltip: tr('Language', 'Bahasa'),
             icon: const Icon(Icons.translate),

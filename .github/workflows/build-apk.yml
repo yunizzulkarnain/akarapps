@@ -18,6 +18,10 @@ jobs:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 200 # for the changelog
+      - name: Changelog for the About screen
+        run: git log --pretty='%ad|%h|%s' --date=short -n 200 > assets/changelog.txt
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

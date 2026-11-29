@@ -1,0 +1,36 @@
+2026-11-29|6c86dfa|AkarCash: change the notes password from the phone
+2026-11-29|3f14dfa|AkarKeluarga: family tree, members and stats from a GEDCOM file
+2026-11-29|a91f335|Web: AkarCash at akarapps.pages.dev/akar-cash, opens straight into it
+2026-11-29|4260aff|Web: deploy to Cloudflare Pages from GitHub Actions
+2026-11-29|844ca5b|Web version at akarapps.pages.dev/hub (AkarCash)
+2026-11-29|5f779e3|AkarCash: Stats screen
+2026-11-29|6ea9061|AkarCash: widget saves land in AkarCash; list refreshes itself; swipe to sync
+2026-11-29|fef401e|CI: build with Java 21
+2026-11-29|41be40e|AkarCash entry screen as rows; description and receipts
+2026-11-29|143bb80|AkarCash import: fix 'object is unsendable' when reading the file
+2026-11-29|c74ce73|AkarCash import: accept files from any app (WhatsApp, Drive, CamScanner)
+2026-11-29|64b0bc7|English UI by default, with a Bahasa Melayu option
+2026-11-29|0d0ad03|AkarCash: point sync at the live Worker; Worker rejects bad tokens cleanly
+2026-11-29|ac74131|AkarCash: set Google Web client ID for sign-in
+2026-11-29|3c68ad9|AkarCash: cloud sync to Cloudflare D1 with encrypted notes
+2026-11-29|e1a31a9|AkarCash: import history from Money Manager Excel export
+2026-11-29|450251a|AkarCash module: accounts, categories, transfers, quick-add widget
+2026-11-29|9f5089b|AkarCash: data layer (entries, categories, totals, widget JSON)
+2026-11-29|9be5d94|Solat: first launch uses location, zone list only as fallback
+2026-11-29|dce88b4|Release builds signed with a permanent key
+2026-11-29|b6750ab|Solat: zone and town name from location; highlight Zohor after Syuruk
+2026-11-28|df05c32|Become AkarApps hub: app ID com.akarapps.hub, modules, home screen
+2026-11-28|f55fd40|App icon: AkarApps logo (inverted wooden A with roots)
+2026-11-28|d4875b2|Widget 5x1: add zone, date and clock line
+2026-11-28|d1f47d0|Widget 5x1: highlight the current prayer period, no countdown
+2026-11-28|ff40634|Widget: 5x1 default with one row of five times
+2026-11-28|89679e2|Day 2 step 4: daily background refresh with workmanager
+2026-11-28|b449c43|Day 2 steps 1-3: home screen widget
+2026-11-28|6209214|Day 1 step 5: Today screen with next prayer highlighted
+2026-11-28|5760933|Day 1 step 4: zone picker with saved choice
+2026-11-28|bc28a58|Day 1 step 3: cache months locally for offline use
+2026-11-28|8ddeaf6|Use material_ui import (Flutter 3.50 deprecation)
+2026-11-28|2d81a2e|Day 1 step 2: SolatService (e-Solat with waktusolat.app fallback)
+2026-11-28|485626a|CI: update actions to v5 (Node 24)
+2026-11-28|a6d57cd|CI: send APK to Firebase App Distribution when secrets are set
+2026-11-28|6dfb981|Day 1 step 1: Flutter project setup and packages

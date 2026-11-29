@@ -7,6 +7,7 @@ import '../logic/cash_summary.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import '../../../app/about_screen.dart';
 import '../../../app/language_picker.dart';
 import '../cloud/cash_cloud.dart';
 import 'accounts_screen.dart';
@@ -81,9 +82,11 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           PopupMenuButton<String>(
             onSelected: (v) => v == 'lang'
                 ? pickLanguage(context)
-                : _go(
-                    v == 'cloud' ? const CloudScreen() : const ImportScreen(),
-                  ),
+                : _go(switch (v) {
+                    'cloud' => const CloudScreen(),
+                    'about' => const AboutScreen(),
+                    _ => const ImportScreen(),
+                  }),
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'lang',
@@ -98,6 +101,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                 child: Text(
                   tr('Import from Money Manager', 'Import dari Money Manager'),
                 ),
+              ),
+              PopupMenuItem(
+                value: 'about',
+                child: Text(tr('About', 'Tentang')),
               ),
             ],
           ),

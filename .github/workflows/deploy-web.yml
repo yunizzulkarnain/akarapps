@@ -16,6 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          fetch-depth: 200 # for the changelog
+      - name: Changelog for the About screen
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: git log --pretty='%ad|%h|%s' --date=short -n 200 > assets/changelog.txt
       - uses: subosito/flutter-action@v2
         if: env.CLOUDFLARE_API_TOKEN != ''
         with:
