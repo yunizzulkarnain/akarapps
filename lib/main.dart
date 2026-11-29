@@ -6,10 +6,12 @@ import 'app/background.dart';
 import 'app/lang.dart';
 import 'app/home_screen.dart';
 import 'app/modules.dart';
+import 'features/cash/logic/amount_mask.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.load();
+  await AmountMask.load();
   // Background work for all modules (Android only); no need to wait.
   if (!kIsWeb) registerDailyJobs();
   runApp(const AkarApps());
@@ -56,10 +58,11 @@ class _AkarAppsState extends State<AkarApps> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild everything when the language changes.
-    return ValueListenableBuilder(
-      valueListenable: Lang.current,
-      builder: (context, lang, _) => _app(),
+    // Rebuild everything when the language changes or amounts are
+    // hidden/shown: both change text on every screen.
+    return ListenableBuilder(
+      listenable: Listenable.merge([Lang.current, AmountMask.hidden]),
+      builder: (context, _) => _app(),
     );
   }
 

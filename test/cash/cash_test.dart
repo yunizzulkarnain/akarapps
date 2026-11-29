@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:akarapps/features/cash/logic/amount_mask.dart';
 import 'package:akarapps/features/cash/logic/cash_summary.dart';
 import 'package:akarapps/features/cash/logic/money.dart';
 import 'package:akarapps/features/cash/models/cash_models.dart';
@@ -33,6 +34,15 @@ void main() {
       expect(formatRm(926913), 'RM 9,269.13');
       expect(formatRm(-287783), '-RM 2,877.83');
       expect(formatRm(100000000, withSymbol: false), '1,000,000.00');
+    });
+
+    test('showRm hides amounts while the eye is closed', () {
+      expect(showRm(123450), 'RM 1,234.50');
+      AmountMask.hidden.value = true;
+      addTearDown(() => AmountMask.hidden.value = false);
+      expect(showRm(123450), 'RM •••');
+      expect(showRm(5, withSymbol: false), '•••');
+      expect(formatRm(123450), 'RM 1,234.50'); // edit screens stay real
     });
 
     test('parseRm reads what people type', () {

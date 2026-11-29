@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/lang.dart';
 
 import '../logic/cash_summary.dart';
+import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
@@ -143,7 +144,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ListTile(
           title: Text(tr('Total of all accounts', 'Jumlah semua akaun')),
           trailing: Text(
-            formatRm(sumOf(book.accounts)),
+            showRm(sumOf(book.accounts)),
             style: theme.textTheme.titleMedium,
           ),
         ),
@@ -155,14 +156,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
               children: [
                 Text(g.key, style: theme.textTheme.labelLarge),
                 const Spacer(),
-                Text(formatRm(sumOf(g.value))),
+                Text(showRm(sumOf(g.value))),
               ],
             ),
           ),
           for (final a in g.value)
             ListTile(
               title: Text(a.name),
-              trailing: Text(formatRm(balanceOf(a, entries))),
+              trailing: Text(showRm(balanceOf(a, entries))),
               onTap: () => _edit(a),
             ),
         ],

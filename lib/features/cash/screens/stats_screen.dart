@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
 import '../logic/cash_summary.dart';
+import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../logic/stats.dart';
 import '../services/cash_book.dart';
@@ -132,13 +133,13 @@ class _StatsScreenState extends State<StatsScreen> {
               ButtonSegment(
                 value: true,
                 label: Text(
-                  '${tr('Income', 'Masuk')} ${formatRm(totals.incomeSen)}',
+                  '${tr('Income', 'Masuk')} ${showRm(totals.incomeSen)}',
                 ),
               ),
               ButtonSegment(
                 value: false,
                 label: Text(
-                  '${tr('Expense', 'Keluar')} ${formatRm(totals.expenseSen)}',
+                  '${tr('Expense', 'Keluar')} ${showRm(totals.expenseSen)}',
                 ),
               ),
             ],
@@ -159,10 +160,7 @@ class _StatsScreenState extends State<StatsScreen> {
             child: CustomPaint(
               painter: DonutPainter([for (final s in slices) s.sen]),
               child: Center(
-                child: Text(
-                  formatRm(whole),
-                  style: theme.textTheme.titleMedium,
-                ),
+                child: Text(showRm(whole), style: theme.textTheme.titleMedium),
               ),
             ),
           ),
@@ -209,7 +207,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
       ),
       title: Text('${c?.emoji ?? ''} ${c?.name ?? '?'}'),
-      trailing: Text(formatRm(s.sen)),
+      trailing: Text(showRm(s.sen)),
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
@@ -274,6 +272,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   /// 926913 -> "9.3k" (fits under narrow bars).
   String _short(int sen) {
+    if (AmountMask.hidden.value) return '•••';
     final rm = sen / 100;
     if (rm >= 1000) return '${(rm / 1000).toStringAsFixed(1)}k';
     return rm.toStringAsFixed(0);
@@ -329,7 +328,7 @@ class CategoryStatsScreen extends StatelessWidget {
             height: 180,
             child: CustomPaint(
               painter: DonutPainter([for (final s in subs) s.sen]),
-              child: Center(child: Text(formatRm(whole))),
+              child: Center(child: Text(showRm(whole))),
             ),
           ),
         for (var i = 0; i < subs.length; i++)
@@ -341,7 +340,7 @@ class CategoryStatsScreen extends StatelessWidget {
                   : subs[i].key,
             ),
             subtitle: Text('${percent(subs[i].sen, whole)}%'),
-            trailing: Text(formatRm(subs[i].sen)),
+            trailing: Text(showRm(subs[i].sen)),
           ),
         const Divider(),
         for (final e in entries)
@@ -357,7 +356,7 @@ class CategoryStatsScreen extends StatelessWidget {
               '${e.time.day}/${e.time.month}/${e.time.year} · '
               '${book.accountById(e.accountId)?.name ?? '?'}',
             ),
-            trailing: Text(formatRm(e.amountSen)),
+            trailing: Text(showRm(e.amountSen)),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => EntryEditScreen(entry: e)),

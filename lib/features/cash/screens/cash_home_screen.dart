@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/lang.dart';
 
 import '../logic/cash_summary.dart';
+import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
@@ -110,10 +111,29 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: tr('Add', 'Tambah'),
-        onPressed: book == null ? null : () => _go(const EntryEditScreen()),
-        child: const Icon(Icons.add),
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Eye: hide or show amounts (remembered).
+          ValueListenableBuilder(
+            valueListenable: AmountMask.hidden,
+            builder: (context, hidden, _) => FloatingActionButton.small(
+              heroTag: 'eye',
+              tooltip: hidden
+                  ? tr('Show amounts', 'Tunjuk jumlah')
+                  : tr('Hide amounts', 'Sorok jumlah'),
+              onPressed: AmountMask.toggle,
+              child: Icon(hidden ? Icons.visibility_off : Icons.visibility),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FloatingActionButton(
+            heroTag: 'add',
+            tooltip: tr('Add', 'Tambah'),
+            onPressed: book == null ? null : () => _go(const EntryEditScreen()),
+            child: const Icon(Icons.add),
+          ),
+        ],
       ),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
@@ -226,7 +246,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       children: [
         Text(label),
         Text(
-          formatRm(sen, withSymbol: false),
+          showRm(sen, withSymbol: false),
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(color: color),
         ),
@@ -248,12 +268,12 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             Text('${dayShort(day)}  ${day.month}.${day.year}'),
             const Spacer(),
             Text(
-              formatRm(t.incomeSen),
+              showRm(t.incomeSen),
               style: const TextStyle(color: incomeColor),
             ),
             const SizedBox(width: 16),
             Text(
-              formatRm(t.expenseSen),
+              showRm(t.expenseSen),
               style: const TextStyle(color: expenseColor),
             ),
           ],
@@ -289,7 +309,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       subtitle: Text(e.note.isEmpty ? where : '${e.note}\n$where'),
       isThreeLine: e.note.isNotEmpty,
       trailing: Text(
-        formatRm(e.amountSen),
+        showRm(e.amountSen),
         style: TextStyle(color: color, fontSize: 15),
       ),
       onTap: () => _go(EntryEditScreen(entry: e)),
