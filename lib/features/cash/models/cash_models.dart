@@ -149,7 +149,12 @@ class CashEntry {
   final String? toAccountId; // transfers only
   final String? categoryId; // not for transfers
   final String sub; // subcategory name, '' if none
-  final String note; // e.g. "aircond compressor" (encrypted when synced)
+  final String
+  note; // short title, e.g. "aircond compressor" (encrypted when synced)
+  final String description; // longer details (encrypted when synced)
+  /// Receipt files (photos, PDF...) by file name, kept in the app's
+  /// "receipts" folder. Cloud upload of the files themselves comes later.
+  final List<String> files;
   final DateTime time;
   final int updatedAt;
   final bool deleted;
@@ -163,6 +168,8 @@ class CashEntry {
     this.categoryId,
     this.sub = '',
     this.note = '',
+    this.description = '',
+    this.files = const [],
     required this.time,
     int? updatedAt,
     this.deleted = false,
@@ -182,6 +189,8 @@ class CashEntry {
     categoryId: categoryId,
     sub: sub,
     note: note,
+    description: description,
+    files: files,
     time: time,
     deleted: true,
   );
@@ -195,6 +204,8 @@ class CashEntry {
     if (categoryId != null) 'cat': categoryId,
     if (sub.isNotEmpty) 'sub': sub,
     if (note.isNotEmpty) 'note': note,
+    if (description.isNotEmpty) 'desc': description,
+    if (files.isNotEmpty) 'files': files,
     'time': time.toIso8601String(),
     'updated': updatedAt,
     if (deleted) 'deleted': true,
@@ -209,6 +220,8 @@ class CashEntry {
     categoryId: j['cat'] as String?,
     sub: (j['sub'] as String?) ?? '',
     note: (j['note'] as String?) ?? '',
+    description: (j['desc'] as String?) ?? '',
+    files: ((j['files'] as List?) ?? const []).cast<String>(),
     time: DateTime.parse(j['time'] as String),
     updatedAt: (j['updated'] as int?) ?? 0,
     deleted: (j['deleted'] as bool?) ?? false,

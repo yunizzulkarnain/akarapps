@@ -108,10 +108,8 @@ class MoneyManagerImport {
         final typeText = text(r, cType);
         final from = account(text(r, cAcc));
         final id = stableId(r, seenRows);
-        final note = [
-          text(r, cNote),
-          text(r, cDesc),
-        ].where((s) => s.isNotEmpty).join(' — ');
+        final note = text(r, cNote);
+        final description = text(r, cDesc);
 
         if (typeText.startsWith('Transfer')) {
           final to = account(text(r, cCat));
@@ -123,6 +121,7 @@ class MoneyManagerImport {
               accountId: from.id,
               toAccountId: to.id,
               note: note,
+              description: description,
               time: time,
             ),
           );
@@ -151,6 +150,7 @@ class MoneyManagerImport {
             categoryId: cat.id,
             sub: sub,
             note: note,
+            description: description,
             time: time,
           ),
         );

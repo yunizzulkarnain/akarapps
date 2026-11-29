@@ -11,7 +11,13 @@ import 'note_cipher.dart';
 /// 2. Push: send everything changed on this phone since the last push.
 /// Notes are encrypted before sending and decrypted after receiving.
 class CashSync {
-  static const pushChunk = 400; // Worker accepts up to 500 per call
+  static const pushChunk = 400;
+
+  /// Free-text fields that are encrypted before upload.
+  static const secretFields = [
+    'note',
+    'desc',
+  ]; // Worker accepts up to 500 per call
 
   final CashBook book;
   final CloudApi api;
@@ -27,8 +33,10 @@ class CashSync {
       final decoded = <(String, Map<String, dynamic>)>[];
       for (final it in items) {
         final json = jsonDecode(it['data'] as String) as Map<String, dynamic>;
-        if (json['note'] is String) {
-          json['note'] = await cipher.decrypt(json['note'] as String);
+        for (final f in secretFields) {
+          if (json[f] is String) {
+            json[f] = await cipher.decrypt(json[f] as String);
+          }
         }
         decoded.add((it['kind'] as String, json));
       }
@@ -48,8 +56,10 @@ class CashSync {
       final items = <Map<String, dynamic>>[];
       for (final (key, json) in chunk) {
         final copy = Map<String, dynamic>.of(json);
-        if (copy['note'] is String) {
-          copy['note'] = await cipher.encrypt(copy['note'] as String);
+        for (final f in secretFields) {
+          if (copy[f] is String) {
+            copy[f] = await cipher.encrypt(copy[f] as String);
+          }
         }
         items.add({
           'kind': key.split(':').first,

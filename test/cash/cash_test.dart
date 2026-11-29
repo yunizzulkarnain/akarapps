@@ -222,7 +222,8 @@ void main() {
       final makan = r.categories.firstWhere((c) => c.name == 'Makan');
       expect(makan.subs, containsAll(['Sarapan', 'Kudap']));
       expect(makan.emoji, '🍛');
-      expect(r.entries.first.note, 'nasi — kedai');
+      expect(r.entries.first.note, 'nasi');
+      expect(r.entries.first.description, 'kedai');
       expect(names.length, 3);
 
       // Importing the same rows again gives the same ids (no doubles).

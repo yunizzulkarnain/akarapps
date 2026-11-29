@@ -208,7 +208,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
         : null;
     return ListTile(
       dense: true,
-      title: Text(e.sub.isEmpty ? title : '$title · ${e.sub}'),
+      title: Text(
+        '${e.sub.isEmpty ? title : '$title · ${e.sub}'}'
+        '${e.files.isEmpty ? '' : '  📎'}',
+      ),
       subtitle: Text(e.note.isEmpty ? where : '${e.note}\n$where'),
       isThreeLine: e.note.isNotEmpty,
       trailing: Text(

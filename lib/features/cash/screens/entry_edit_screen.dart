@@ -1,14 +1,20 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:open_filex/open_filex.dart';
 
 import '../../../app/lang.dart';
-
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import '../services/receipts.dart';
 
-/// Add or edit one entry. Opened by the + button, by tapping an entry,
-/// or straight from the home screen widget (with [presetCategoryId]).
-/// Returns true when something was saved or deleted.
+/// Add or edit one entry, as simple rows:
+/// type, date, account, category, amount, note, description, receipts.
+/// Opened by the + button, by tapping an entry, or from the home screen
+/// widget (with [presetCategoryId]). Returns true when something changed.
 class EntryEditScreen extends StatefulWidget {
   final CashEntry? entry; // null = new entry
   final String? presetCategoryId;
@@ -20,14 +26,18 @@ class EntryEditScreen extends StatefulWidget {
 
 class _EntryEditScreenState extends State<EntryEditScreen> {
   CashBook? _book;
+  late final String _id = widget.entry?.id ?? newCashId();
   final _amount = TextEditingController();
   final _note = TextEditingController();
+  final _desc = TextEditingController();
+  final _amountFocus = FocusNode();
   EntryType _type = EntryType.expense;
   DateTime _time = DateTime.now();
   String? _accountId;
   String? _toAccountId;
   String? _categoryId;
   String _sub = '';
+  List<String> _files = [];
 
   @override
   void initState() {
@@ -48,11 +58,13 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
             withSymbol: false,
           ).replaceAll(',', '');
           _note.text = e.note;
+          _desc.text = e.description;
+          _files = [...e.files];
         } else {
-          final accounts = book.accounts;
-          _accountId = book.accountById(book.lastAccountId)?.deleted == false
-              ? book.lastAccountId
-              : (accounts.isEmpty ? null : accounts.first.id);
+          final last = book.accountById(book.lastAccountId);
+          _accountId = last != null && !last.deleted
+              ? last.id
+              : (book.accounts.isEmpty ? null : book.accounts.first.id);
           final preset = book.categoryById(widget.presetCategoryId);
           if (preset != null) {
             _categoryId = preset.id;
@@ -60,6 +72,10 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           }
         }
       });
+      // From the widget the category is known: go straight to the amount.
+      if (widget.entry == null && widget.presetCategoryId != null) {
+        _amountFocus.requestFocus();
+      }
     });
   }
 
@@ -67,15 +83,23 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   void dispose() {
     _amount.dispose();
     _note.dispose();
+    _desc.dispose();
+    _amountFocus.dispose();
     super.dispose();
   }
 
   void _snack(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
+  // ---- Save / delete ----
+
   Future<void> _save() async {
     final book = _book!;
     final sen = parseRm(_amount.text);
+    final isTransfer = _type == EntryType.transfer;
+    if (!isTransfer && _categoryId == null) {
+      return _snack(tr('Choose a category', 'Pilih kategori'));
+    }
     if (sen == null) {
       return _snack(
         tr('Enter an amount, e.g. 12.50', 'Masukkan jumlah, contoh 12.50'),
@@ -84,19 +108,14 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     if (_accountId == null) {
       return _snack(tr('Choose an account', 'Pilih akaun'));
     }
-    if (_type == EntryType.transfer) {
-      if (_toAccountId == null || _toAccountId == _accountId) {
-        return _snack(
-          tr('Choose a different "To" account', 'Pilih akaun lain untuk "Ke"'),
-        );
-      }
-    } else if (_categoryId == null) {
-      return _snack(tr('Choose a category', 'Pilih kategori'));
+    if (isTransfer && (_toAccountId == null || _toAccountId == _accountId)) {
+      return _snack(
+        tr('Choose a different "To" account', 'Pilih akaun lain untuk "Ke"'),
+      );
     }
-    final isTransfer = _type == EntryType.transfer;
     await book.putEntry(
       CashEntry(
-        id: widget.entry?.id, // same id = replace when editing
+        id: _id, // same id = replace when editing
         type: _type,
         amountSen: sen,
         accountId: _accountId!,
@@ -104,6 +123,8 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
         categoryId: isTransfer ? null : _categoryId,
         sub: isTransfer ? '' : _sub,
         note: _note.text.trim(),
+        description: _desc.text.trim(),
+        files: _files,
         time: _time,
       ),
     );
@@ -128,9 +149,12 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
       ),
     );
     if (ok != true) return;
+    await Receipts.removeAll(widget.entry!);
     await _book!.deleteEntry(widget.entry!);
     if (mounted) Navigator.pop(context, true);
   }
+
+  // ---- Pickers ----
 
   Future<void> _pickDate() async {
     final d = await showDatePicker(
@@ -155,6 +179,119 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     });
   }
 
+  Future<void> _pickAccount({required bool to}) async {
+    final book = _book!;
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final a in book.accounts)
+              ListTile(
+                title: Text(a.name),
+                subtitle: Text(a.group),
+                selected: a.id == (to ? _toAccountId : _accountId),
+                onTap: () => Navigator.pop(c, a.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (id == null) return;
+    setState(() => to ? _toAccountId = id : _accountId = id);
+  }
+
+  /// Two columns like Money Manager: categories left, subcategories right.
+  Future<void> _pickCategory() async {
+    final book = _book!;
+    final cats = book.categories(income: _type == EntryType.income);
+    final picked = await showModalBottomSheet<(String, String)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => _CategorySheet(
+        categories: cats,
+        initialCategoryId: _categoryId,
+        initialSub: _sub,
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      _categoryId = picked.$1;
+      _sub = picked.$2;
+    });
+    _amountFocus.requestFocus(); // next: the amount
+  }
+
+  Future<void> _addReceipt() async {
+    final how = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: Text(tr('Take a photo', 'Ambil gambar')),
+              onTap: () => Navigator.pop(c, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(tr('Choose a photo', 'Pilih gambar')),
+              onTap: () => Navigator.pop(c, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file),
+              title: Text(
+                tr('Choose a file (PDF, Word...)', 'Pilih fail (PDF, Word...)'),
+              ),
+              onTap: () => Navigator.pop(c, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (how == null) return;
+    String? path;
+    if (how == 'file') {
+      final files = await FilePicker.pickFiles(type: FileType.any);
+      if (files.isEmpty) return;
+      path = files.first.path;
+      if (path == null) {
+        // Some apps (e.g. Drive) give no file path: save the bytes first.
+        final f = files.first;
+        final tmp = File('${Directory.systemTemp.path}/${f.name}');
+        await tmp.writeAsBytes(await f.xFile.readAsBytes());
+        path = tmp.path;
+      }
+    } else {
+      final img = await ImagePicker().pickImage(
+        source: how == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        imageQuality: 80, // smaller files, still easy to read
+        maxWidth: 2000,
+      );
+      if (img == null) return;
+      path = img.path;
+    }
+    final name = await Receipts.add(_id, File(path));
+    setState(() => _files.add(name));
+  }
+
+  Future<void> _openReceipt(String name) async {
+    final f = await Receipts.file(name);
+    await OpenFilex.open(f.path);
+  }
+
+  Future<void> _removeReceipt(String name) async {
+    await Receipts.remove(name);
+    setState(() => _files.remove(name));
+  }
+
+  // ---- Layout ----
+
   @override
   Widget build(BuildContext context) {
     final book = _book;
@@ -175,86 +312,13 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
             ),
         ],
       ),
-      body: book == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                SegmentedButton<EntryType>(
-                  segments: [
-                    ButtonSegment(
-                      value: EntryType.expense,
-                      label: Text(tr('Expense', 'Keluar')),
-                    ),
-                    ButtonSegment(
-                      value: EntryType.income,
-                      label: Text(tr('Income', 'Masuk')),
-                    ),
-                    ButtonSegment(
-                      value: EntryType.transfer,
-                      label: Text(tr('Transfer', 'Pindah')),
-                    ),
-                  ],
-                  selected: {_type},
-                  onSelectionChanged: (s) => setState(() {
-                    if (s.first != _type) {
-                      _categoryId = null; // categories differ per type
-                      _sub = '';
-                    }
-                    _type = s.first;
-                  }),
-                ),
-                const SizedBox(height: 16),
-                // Amount first: it gets the keyboard straight away.
-                TextField(
-                  controller: _amount,
-                  autofocus: !editing,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: Theme.of(context).textTheme.headlineMedium,
-                  decoration: InputDecoration(
-                    prefixText: 'RM ',
-                    labelText: tr('Amount', 'Jumlah'),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (_type != EntryType.transfer) ..._categoryPicker(book),
-                _accountPicker(
-                  book,
-                  _type == EntryType.transfer
-                      ? tr('From account', 'Dari akaun')
-                      : tr('Account', 'Akaun'),
-                  _accountId,
-                  (id) => setState(() => _accountId = id),
-                ),
-                if (_type == EntryType.transfer)
-                  _accountPicker(
-                    book,
-                    tr('To account', 'Ke akaun'),
-                    _toAccountId,
-                    (id) => setState(() => _toAccountId = id),
-                  ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event),
-                  title: Text(
-                    '${_time.day}/${_time.month}/${_time.year} (${dayShort(_time)})  '
-                    '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}',
-                  ),
-                  onTap: _pickDate,
-                ),
-                TextField(
-                  controller: _note,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: tr('Note (optional)', 'Nota (pilihan)'),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
+      // Save sits above the phone's navigation bar, always visible.
+      bottomNavigationBar: book == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: FilledButton.icon(
                   onPressed: _save,
                   icon: const Icon(Icons.check),
                   label: Text(tr('Save', 'Simpan')),
@@ -262,78 +326,308 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
                     minimumSize: const Size.fromHeight(52),
                   ),
                 ),
-              ],
+              ),
+            ),
+      body: book == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: _rows(book),
             ),
     );
   }
 
-  /// Category chips, then the chosen category's subcategory chips.
-  List<Widget> _categoryPicker(CashBook book) {
-    final cats = book.categories(income: _type == EntryType.income);
-    final chosen = book.categoryById(_categoryId);
+  List<Widget> _rows(CashBook book) {
+    final isTransfer = _type == EntryType.transfer;
+    final cat = book.categoryById(_categoryId);
+    final hint = Theme.of(context).hintColor;
+    String accountName(String? id) =>
+        book.accountById(id)?.name ?? tr('Choose', 'Pilih');
+    String two(int n) => n.toString().padLeft(2, '0');
+
     return [
-      Text(
-        tr('Category', 'Kategori'),
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      const SizedBox(height: 6),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final c in cats)
-            ChoiceChip(
-              label: Text('${c.emoji} ${c.name}'),
-              selected: c.id == _categoryId,
-              onSelected: (_) => setState(() {
-                _categoryId = c.id;
-                _sub = '';
-              }),
+      // 1. Expense / Income / Transfer
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: SegmentedButton<EntryType>(
+          segments: [
+            ButtonSegment(
+              value: EntryType.expense,
+              label: Text(tr('Expense', 'Keluar')),
             ),
-        ],
-      ),
-      if (chosen != null && chosen.subs.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final s in chosen.subs)
-              FilterChip(
-                label: Text(s),
-                selected: s == _sub,
-                onSelected: (on) => setState(() => _sub = on ? s : ''),
-              ),
+            ButtonSegment(
+              value: EntryType.income,
+              label: Text(tr('Income', 'Masuk')),
+            ),
+            ButtonSegment(
+              value: EntryType.transfer,
+              label: Text(tr('Transfer', 'Pindah')),
+            ),
           ],
+          selected: {_type},
+          onSelectionChanged: (s) => setState(() {
+            if (s.first != _type) {
+              _categoryId = null; // categories differ per type
+              _sub = '';
+            }
+            _type = s.first;
+          }),
         ),
-      ],
-      const SizedBox(height: 8),
+      ),
+      _Row(
+        label: tr('Date', 'Tarikh'),
+        value:
+            '${_time.day}/${_time.month}/${_time.year} (${dayShort(_time)})  '
+            '${two(_time.hour)}:${two(_time.minute)}',
+        onTap: _pickDate,
+      ),
+      _Row(
+        label: isTransfer ? tr('From', 'Dari') : tr('Account', 'Akaun'),
+        value: accountName(_accountId),
+        onTap: () => _pickAccount(to: false),
+      ),
+      if (isTransfer)
+        _Row(
+          label: tr('To', 'Ke'),
+          value: accountName(_toAccountId),
+          onTap: () => _pickAccount(to: true),
+        ),
+      // 2. Category / subcategory
+      if (!isTransfer)
+        _Row(
+          label: tr('Category', 'Kategori'),
+          value: cat == null
+              ? tr('Choose', 'Pilih')
+              : '${cat.emoji} ${cat.name}${_sub.isEmpty ? '' : '  ›  $_sub'}',
+          valueColor: cat == null ? hint : null,
+          onTap: _pickCategory,
+        ),
+      // 3. Amount
+      _FieldRow(
+        label: tr('Amount', 'Jumlah'),
+        child: TextField(
+          controller: _amount,
+          focusNode: _amountFocus,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: Theme.of(context).textTheme.titleLarge,
+          decoration: const InputDecoration(
+            prefixText: 'RM ',
+            border: InputBorder.none,
+            hintText: '0.00',
+          ),
+        ),
+      ),
+      // 4. Note (short)
+      _FieldRow(
+        label: tr('Note', 'Nota'),
+        child: TextField(
+          controller: _note,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: tr('e.g. Nasi lemak', 'cth. Nasi lemak'),
+          ),
+        ),
+      ),
+      // 5. Description (longer)
+      _FieldRow(
+        label: tr('Description', 'Keterangan'),
+        child: TextField(
+          controller: _desc,
+          minLines: 1,
+          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: tr('Optional details', 'Butiran (pilihan)'),
+          ),
+        ),
+      ),
+      // 6. Receipts
+      _Row(
+        label: tr('Receipt', 'Resit'),
+        value: tr('Add photo or file', 'Tambah gambar atau fail'),
+        valueColor: hint,
+        icon: Icons.add_a_photo_outlined,
+        onTap: _addReceipt,
+      ),
+      if (_files.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final f in _files) _receiptTile(f)],
+          ),
+        ),
     ];
   }
 
-  Widget _accountPicker(
-    CashBook book,
-    String label,
-    String? value,
-    ValueChanged<String?> onChanged,
-  ) {
-    final accounts = book.accounts;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: DropdownButtonFormField<String>(
-        initialValue: accounts.any((a) => a.id == value) ? value : null,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
+  Widget _receiptTile(String name) {
+    return InputChip(
+      avatar: Icon(
+        Receipts.isImage(name) ? Icons.image_outlined : Icons.description,
+      ),
+      label: Text(Receipts.label(name), overflow: TextOverflow.ellipsis),
+      onPressed: () => _openReceipt(name),
+      onDeleted: () => _removeReceipt(name),
+    );
+  }
+}
+
+/// One tappable row: label on the left, value on the right.
+class _Row extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final IconData? icon;
+  final VoidCallback onTap;
+  const _Row({
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.valueColor,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: theme.dividerColor)),
         ),
-        items: [
-          for (final a in accounts)
-            DropdownMenuItem(
-              value: a.id,
-              child: Text('${a.name}  ·  ${a.group}'),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 100,
+              child: Text(label, style: TextStyle(color: theme.hintColor)),
             ),
+            Expanded(
+              child: Text(
+                value,
+                style: theme.textTheme.bodyLarge?.copyWith(color: valueColor),
+              ),
+            ),
+            Icon(icon ?? Icons.chevron_right, color: theme.hintColor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A row with a text field instead of a value.
+class _FieldRow extends StatelessWidget {
+  final String label;
+  final Widget child;
+  const _FieldRow({required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(label, style: TextStyle(color: theme.hintColor)),
+          ),
+          Expanded(child: child),
         ],
-        onChanged: onChanged,
+      ),
+    );
+  }
+}
+
+/// Bottom sheet: categories on the left, the chosen one's subcategories on
+/// the right. Returns (category id, subcategory or '').
+class _CategorySheet extends StatefulWidget {
+  final List<CashCategory> categories;
+  final String? initialCategoryId;
+  final String initialSub;
+  const _CategorySheet({
+    required this.categories,
+    required this.initialCategoryId,
+    required this.initialSub,
+  });
+
+  @override
+  State<_CategorySheet> createState() => _CategorySheetState();
+}
+
+class _CategorySheetState extends State<_CategorySheet> {
+  late String? _open = widget.initialCategoryId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final open = widget.categories.where((c) => c.id == _open).firstOrNull;
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.6,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final c in widget.categories)
+                    ListTile(
+                      leading: Text(
+                        c.emoji,
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      title: Text(c.name),
+                      trailing: c.subs.isEmpty
+                          ? null
+                          : const Icon(Icons.chevron_right),
+                      selected: c.id == _open,
+                      onTap: () {
+                        // No subcategories: done. Otherwise show them.
+                        if (c.subs.isEmpty) {
+                          Navigator.pop(context, (c.id, ''));
+                        } else {
+                          setState(() => _open = c.id);
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
+            VerticalDivider(width: 1, color: theme.dividerColor),
+            Expanded(
+              child: open == null || open.subs.isEmpty
+                  ? const SizedBox()
+                  : ListView(
+                      children: [
+                        ListTile(
+                          title: Text(
+                            tr('(no subcategory)', '(tiada subkategori)'),
+                            style: TextStyle(color: theme.hintColor),
+                          ),
+                          onTap: () => Navigator.pop(context, (open.id, '')),
+                        ),
+                        for (final s in open.subs)
+                          ListTile(
+                            title: Text(s),
+                            selected:
+                                open.id == widget.initialCategoryId &&
+                                s == widget.initialSub,
+                            onTap: () => Navigator.pop(context, (open.id, s)),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
