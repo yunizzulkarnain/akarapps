@@ -12,6 +12,7 @@ import 'categories_screen.dart';
 import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
 import 'import_screen.dart';
+import 'stats_screen.dart';
 
 const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
 const expenseColor = Color(0xFFE5534B); // red
@@ -59,6 +60,11 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       appBar: AppBar(
         title: const Text('AkarCash'),
         actions: [
+          IconButton(
+            tooltip: tr('Stats', 'Statistik'),
+            icon: const Icon(Icons.pie_chart_outline),
+            onPressed: () => _go(const StatsScreen()),
+          ),
           IconButton(
             tooltip: tr('Accounts', 'Akaun'),
             icon: const Icon(Icons.account_balance_wallet_outlined),
