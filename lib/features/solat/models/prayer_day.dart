@@ -1,3 +1,5 @@
+import '../../../app/lang.dart';
+
 /// Solat times for one day in one zone.
 ///
 /// Times are stored as Malaysia local time (UTC+8). The app assumes the
@@ -25,13 +27,13 @@ class PrayerDay {
     required this.isha,
   });
 
-  /// The five daily prayers, in order, with Malay names.
+  /// The five daily prayers, in order, named in the app language.
   Map<String, DateTime> get fivePrayers => {
-    'Subuh': fajr,
-    'Zohor': dhuhr,
-    'Asar': asr,
+    tr('Fajr', 'Subuh'): fajr,
+    tr('Dhuhr', 'Zohor'): dhuhr,
+    tr('Asr', 'Asar'): asr,
     'Maghrib': maghrib,
-    'Isyak': isha,
+    tr('Isha', 'Isyak'): isha,
   };
 
   // ---- JSON for the local cache (step 3) and the widget (Day 2) ----

@@ -1,3 +1,5 @@
+import 'package:akarapps/app/lang.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -43,7 +45,11 @@ void main() {
       expect(parseRm('abc'), isNull);
     });
 
-    test('Malay month and day labels', () {
+    test('month and day labels follow the language', () {
+      expect(monthLabel(DateTime(2026, 8)), 'Aug 2026');
+      expect(dayShort(DateTime(2026, 11, 29)), 'Sun');
+      Lang.current.value = AppLang.ms;
+      addTearDown(() => Lang.current.value = AppLang.en);
       expect(monthLabel(DateTime(2026, 8)), 'Ogo 2026');
       expect(dayShort(DateTime(2026, 11, 29)), 'Ahd');
     });
@@ -208,7 +214,7 @@ void main() {
       final names = {for (final a in r.accounts) a.id: a};
       final cimb = r.accounts.firstWhere((a) => a.name == 'CIMBSA');
       final cash = r.accounts.firstWhere((a) => a.name == 'Cash');
-      expect(cash.group, 'Tunai');
+      expect(cash.group, 'Cash');
       expect(balanceOf(cimb, r.entries), 516910 - 4150 - 10000);
       expect(balanceOf(cash, r.entries), 10000);
       final makan = r.categories.firstWhere((c) => c.name == 'Makan');

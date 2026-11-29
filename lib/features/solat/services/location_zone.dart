@@ -1,3 +1,5 @@
+import '../../../app/lang.dart';
+
 import 'dart:convert';
 
 import 'package:geocoding/geocoding.dart';
@@ -27,7 +29,10 @@ Future<LocatedZone> locateZone({bool ask = true, http.Client? client}) async {
   // 1. Location must be on and allowed. City level (coarse) is enough.
   if (!await Geolocator.isLocationServiceEnabled()) {
     throw LocationProblem(
-      'Lokasi telefon dimatikan. Hidupkan lokasi dan cuba lagi.',
+      tr(
+        'Location is off. Turn on location and try again.',
+        'Lokasi telefon dimatikan. Hidupkan lokasi dan cuba lagi.',
+      ),
     );
   }
   var perm = await Geolocator.checkPermission();
@@ -36,7 +41,9 @@ Future<LocatedZone> locateZone({bool ask = true, http.Client? client}) async {
   }
   if (perm == LocationPermission.denied ||
       perm == LocationPermission.deniedForever) {
-    throw LocationProblem('Kebenaran lokasi tidak diberi.');
+    throw LocationProblem(
+      tr('Location permission not given.', 'Kebenaran lokasi tidak diberi.'),
+    );
   }
 
   // 2. Where are we? A recent last-known position is fine; otherwise ask GPS.
@@ -59,7 +66,9 @@ Future<LocatedZone> locateZone({bool ask = true, http.Client? client}) async {
       )
       .timeout(const Duration(seconds: 15));
   if (res.statusCode != 200) {
-    throw LocationProblem('Tidak dapat cari zon (HTTP ${res.statusCode}).');
+    throw LocationProblem(
+      '${tr('Could not find the zone', 'Tidak dapat cari zon')} (HTTP ${res.statusCode}).',
+    );
   }
   final (zone, district) = parseZoneResponse(res.body);
 
@@ -81,7 +90,12 @@ Future<LocatedZone> locateZone({bool ask = true, http.Client? client}) async {
 (String, String) parseZoneResponse(String body) {
   final j = jsonDecode(body);
   if (j is! Map || j['zone'] is! String) {
-    throw LocationProblem('Lokasi ini di luar zon JAKIM.');
+    throw LocationProblem(
+      tr(
+        'This location is outside JAKIM zones.',
+        'Lokasi ini di luar zon JAKIM.',
+      ),
+    );
   }
   return (
     j['zone'] as String,

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:home_widget/home_widget.dart';
 
+import '../../../app/lang.dart';
+
 import '../logic/cash_summary.dart';
 import '../logic/money.dart';
 import 'cash_book.dart';
@@ -41,7 +43,11 @@ class CashWidgetSync {
       'month': '${now.year}-${two(now.month)}',
       'todayText': formatRm(totalsOf(onDay(all, now)).expenseSen),
       'monthText':
-          'Bulan ini ${formatRm(totalsOf(inMonth(all, now)).expenseSen)}',
+          '${tr('This month', 'Bulan ini')} ${formatRm(totalsOf(inMonth(all, now)).expenseSen)}',
+      // Fixed widget texts in the app language (Kotlin has English defaults).
+      'todayLabel': tr('Spent today', 'Belanja hari ini'),
+      'addLabel': tr('Add', 'Tambah'),
+      'monthZeroText': '${tr('This month', 'Bulan ini')} RM 0.00',
       'quick': [
         for (final id in quick)
           if (book.categoryById(id) case final c?)

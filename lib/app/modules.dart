@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'lang.dart';
+
 import '../features/cash/screens/cash_home_screen.dart';
 import '../features/cash/screens/entry_edit_screen.dart';
 import '../features/solat/screens/today_screen.dart';
@@ -7,8 +9,8 @@ import '../features/solat/screens/today_screen.dart';
 /// One tool inside AkarApps, shown as a tile on the home screen.
 class AppModule {
   final String id; // also used in widget links, e.g. akarapps://solat
-  final String title;
-  final String subtitle;
+  final String Function() _title; // functions: text follows the language
+  final String Function() _subtitle;
   final IconData icon;
   final WidgetBuilder builder; // the module's first screen
 
@@ -16,10 +18,13 @@ class AppModule {
   /// akarapps://cash/add?cat=x. Return null to open [builder] instead.
   final Widget? Function(Uri link)? linkBuilder;
 
+  String get title => _title();
+  String get subtitle => _subtitle();
+
   const AppModule(
     this.id,
-    this.title,
-    this.subtitle,
+    this._title,
+    this._subtitle,
     this.icon,
     this.builder, {
     this.linkBuilder,
@@ -34,15 +39,15 @@ class AppModule {
 final modules = <AppModule>[
   AppModule(
     'solat',
-    'Waktu Solat',
-    'Waktu solat JAKIM & widget',
+    () => tr('Prayer Times', 'Waktu Solat'),
+    () => tr('JAKIM prayer times & widget', 'Waktu solat JAKIM & widget'),
     Icons.access_time,
     (_) => const TodayScreen(),
   ),
   AppModule(
     'cash',
-    'AkarCash',
-    'Belanja harian & akaun',
+    () => 'AkarCash',
+    () => tr('Daily spending & accounts', 'Belanja harian & akaun'),
     Icons.account_balance_wallet,
     (_) => const CashHomeScreen(),
     // Widget quick-add buttons: akarapps://cash/add?cat=<category id>

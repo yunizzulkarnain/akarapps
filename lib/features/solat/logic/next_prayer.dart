@@ -1,8 +1,9 @@
+import '../../../app/lang.dart';
 import '../models/prayer_day.dart';
 
 /// The next of the five daily prayers after a given moment.
 class NextPrayer {
-  final String name; // e.g. "Asar"
+  final String name; // e.g. "Asr" (app language)
   final DateTime time;
   const NextPrayer(this.name, this.time);
 }
@@ -37,19 +38,51 @@ PrayerDay? findToday(List<PrayerDay> days, DateTime now) {
   return null;
 }
 
-/// "2 jam 15 min", "45 min", or "kurang 1 min".
+/// "2 h 15 min" / "2 jam 15 min", "45 min", "under 1 min" / "kurang 1 min".
 String countdownText(Duration left) {
   final mins = left.inMinutes;
-  if (mins < 1) return 'kurang 1 min';
+  if (mins < 1) return tr('under 1 min', 'kurang 1 min');
   final h = mins ~/ 60, m = mins % 60;
+  final hr = tr('h', 'jam');
   if (h == 0) return '$m min';
-  return m == 0 ? '$h jam' : '$h jam $m min';
+  return m == 0 ? '$h $hr' : '$h $hr $m min';
 }
 
-// ---- Malay date text (kept here to avoid adding the intl package) ----
+// ---- Date text (kept here to avoid adding the intl package) ----
 
-const _days = ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu', 'Ahad'];
-const _months = [
+const _daysEn = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+const _daysMs = [
+  'Isnin',
+  'Selasa',
+  'Rabu',
+  'Khamis',
+  'Jumaat',
+  'Sabtu',
+  'Ahad',
+];
+const _monthsEn = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const _monthsMs = [
   'Januari',
   'Februari',
   'Mac',
@@ -63,7 +96,21 @@ const _months = [
   'November',
   'Disember',
 ];
-const _hijriMonths = [
+const _hijriEn = [
+  'Muharram',
+  'Safar',
+  'Rabi al-Awwal',
+  'Rabi al-Thani',
+  'Jumada al-Awwal',
+  'Jumada al-Thani',
+  'Rajab',
+  "Sha'ban",
+  'Ramadan',
+  'Shawwal',
+  "Dhu al-Qa'dah",
+  'Dhu al-Hijjah',
+];
+const _hijriMs = [
   'Muharram',
   'Safar',
   'Rabiulawal',
@@ -78,17 +125,21 @@ const _hijriMonths = [
   'Zulhijjah',
 ];
 
-/// "Sabtu, 28 November 2026"
-String malayDate(DateTime d) =>
-    '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+/// "Saturday, 28 November 2026" / "Sabtu, 28 November 2026"
+String longDate(DateTime d) {
+  final days = Lang.isMalay ? _daysMs : _daysEn;
+  final months = Lang.isMalay ? _monthsMs : _monthsEn;
+  return '${days[d.weekday - 1]}, ${d.day} ${months[d.month - 1]} ${d.year}';
+}
 
-/// "1448-05-21" -> "21 Jamadilawal 1448". Returns the input if it can't parse.
+/// "1448-05-21" -> "21 Jumada al-Awwal 1448" / "21 Jamadilawal 1448".
+/// Returns the input if it can't parse.
 String hijriText(String ymd) {
   final p = ymd.split('-');
   if (p.length != 3) return ymd;
   final m = int.tryParse(p[1]), d = int.tryParse(p[2]);
   if (m == null || d == null || m < 1 || m > 12) return ymd;
-  return '$d ${_hijriMonths[m - 1]} ${p[0]}';
+  return '$d ${(Lang.isMalay ? _hijriMs : _hijriEn)[m - 1]} ${p[0]}';
 }
 
 /// "13:05"

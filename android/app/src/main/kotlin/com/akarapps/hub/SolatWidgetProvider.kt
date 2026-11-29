@@ -32,7 +32,9 @@ class SolatWidgetProvider : AkarWidgetProvider() {
 
     // JSON keys in prayer order, with the names shown in the widget.
     private val keys = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
-    private val names = listOf("Subuh", "Zohor", "Asar", "Maghrib", "Isyak")
+    // English defaults; the app sends names in its language ("names" in the JSON).
+    private val defaultNames = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+    private val nameIds = listOf(R.id.name_0, R.id.name_1, R.id.name_2, R.id.name_3, R.id.name_4)
     private val timeIds = listOf(R.id.time_0, R.id.time_1, R.id.time_2, R.id.time_3, R.id.time_4)
     private val cellIds = listOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
 
@@ -74,6 +76,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
      *  - Isyak until the next Subuh, so also after midnight.
      */
     private fun fillCompact(views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
+        setNames(views, json)
         val todayText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
         var found: JSONObject? = null
         for (d in 0 until days.length()) {
@@ -109,6 +112,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
      * times with the next one highlighted. After Isyak it shows tomorrow.
      */
     private fun fillLarge(views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
+        setNames(views, json)
         var day: JSONObject? = null // the day the next prayer is on
         var nextIndex = -1 // 0 = Subuh ... 4 = Isyak
         var nextMillis = 0L
@@ -133,15 +137,28 @@ class SolatWidgetProvider : AkarWidgetProvider() {
         }
         views.setViewVisibility(R.id.times_row, View.VISIBLE)
         views.setTextViewText(R.id.header, json.optString("place", json.getString("zone")) + " · " + day.optString("hijriText", ""))
-        views.setTextViewText(R.id.next_name, names[nextIndex])
+        views.setTextViewText(R.id.next_name, namesOf(json)[nextIndex])
         views.setTextViewText(R.id.next_time, SimpleDateFormat("HH:mm", Locale.US).format(nextMillis))
 
         // Chronometer counts down by itself; it needs a time on the "since boot" clock.
         val base = SystemClock.elapsedRealtime() + (nextMillis - now)
-        views.setChronometer(R.id.countdown, base, "dalam %s", true)
+        views.setChronometer(R.id.countdown, base, json.optString("inFormat", "in %s"), true)
         views.setChronometerCountDown(R.id.countdown, true)
         views.setViewVisibility(R.id.countdown, View.VISIBLE)
         return true
+    }
+
+    /** Prayer names in the app's language, or English if the app sent none. */
+    private fun namesOf(json: JSONObject): List<String> {
+        val arr = json.optJSONArray("names") ?: return defaultNames
+        if (arr.length() != 5) return defaultNames
+        return List(5) { arr.optString(it, defaultNames[it]) }
+    }
+
+    /** Writes the five prayer names under the times. */
+    private fun setNames(views: RemoteViews, json: JSONObject) {
+        val names = namesOf(json)
+        for (i in nameIds.indices) views.setTextViewText(nameIds[i], names[i])
     }
 
     /** Shown before the app has saved any data, or if the data is out of date. */
@@ -152,8 +169,8 @@ class SolatWidgetProvider : AkarWidgetProvider() {
             views.setViewVisibility(R.id.times_row, View.GONE)
             return views
         }
-        views.setTextViewText(R.id.header, "Waktu Solat")
-        views.setTextViewText(R.id.next_name, "Buka app")
+        views.setTextViewText(R.id.header, "Prayer Times")
+        views.setTextViewText(R.id.next_name, "Open app")
         views.setTextViewText(R.id.next_time, "")
         views.setViewVisibility(R.id.countdown, View.GONE)
         views.setViewVisibility(R.id.times_row, View.GONE)

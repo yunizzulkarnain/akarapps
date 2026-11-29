@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Waktu solat seterusnya dan lima waktu hari ini</string>
-    <string name="cash_widget_description">AkarCash: belanja hari ini dan butang rekod pantas</string>
+    <string name="widget_description">Next prayer and today\'s five prayer times</string>
+    <string name="cash_widget_description">AkarCash: today\'s spending and quick-add buttons</string>
 </resources>

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
+
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
@@ -74,14 +76,22 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   Future<void> _save() async {
     final book = _book!;
     final sen = parseRm(_amount.text);
-    if (sen == null) return _snack('Masukkan jumlah, contoh 12.50');
-    if (_accountId == null) return _snack('Pilih akaun');
+    if (sen == null) {
+      return _snack(
+        tr('Enter an amount, e.g. 12.50', 'Masukkan jumlah, contoh 12.50'),
+      );
+    }
+    if (_accountId == null) {
+      return _snack(tr('Choose an account', 'Pilih akaun'));
+    }
     if (_type == EntryType.transfer) {
       if (_toAccountId == null || _toAccountId == _accountId) {
-        return _snack('Pilih akaun lain untuk "Ke"');
+        return _snack(
+          tr('Choose a different "To" account', 'Pilih akaun lain untuk "Ke"'),
+        );
       }
     } else if (_categoryId == null) {
-      return _snack('Pilih kategori');
+      return _snack(tr('Choose a category', 'Pilih kategori'));
     }
     final isTransfer = _type == EntryType.transfer;
     await book.putEntry(
@@ -104,15 +114,15 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Padam rekod ini?'),
+        title: Text(tr('Delete this entry?', 'Padam rekod ini?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Batal'),
+            child: Text(tr('Cancel', 'Batal')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Padam'),
+            child: Text(tr('Delete', 'Padam')),
           ),
         ],
       ),
@@ -151,11 +161,15 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     final editing = widget.entry != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(editing ? 'Ubah rekod' : 'Rekod baru'),
+        title: Text(
+          editing
+              ? tr('Edit entry', 'Ubah rekod')
+              : tr('New entry', 'Rekod baru'),
+        ),
         actions: [
           if (editing)
             IconButton(
-              tooltip: 'Padam',
+              tooltip: tr('Delete', 'Padam'),
               icon: const Icon(Icons.delete_outline),
               onPressed: _delete,
             ),
@@ -167,18 +181,18 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 SegmentedButton<EntryType>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: EntryType.expense,
-                      label: Text('Keluar'),
+                      label: Text(tr('Expense', 'Keluar')),
                     ),
                     ButtonSegment(
                       value: EntryType.income,
-                      label: Text('Masuk'),
+                      label: Text(tr('Income', 'Masuk')),
                     ),
                     ButtonSegment(
                       value: EntryType.transfer,
-                      label: Text('Pindah'),
+                      label: Text(tr('Transfer', 'Pindah')),
                     ),
                   ],
                   selected: {_type},
@@ -199,9 +213,9 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
                     decimal: true,
                   ),
                   style: Theme.of(context).textTheme.headlineMedium,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixText: 'RM ',
-                    labelText: 'Jumlah',
+                    labelText: tr('Amount', 'Jumlah'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -209,14 +223,16 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
                 if (_type != EntryType.transfer) ..._categoryPicker(book),
                 _accountPicker(
                   book,
-                  _type == EntryType.transfer ? 'Dari akaun' : 'Akaun',
+                  _type == EntryType.transfer
+                      ? tr('From account', 'Dari akaun')
+                      : tr('Account', 'Akaun'),
                   _accountId,
                   (id) => setState(() => _accountId = id),
                 ),
                 if (_type == EntryType.transfer)
                   _accountPicker(
                     book,
-                    'Ke akaun',
+                    tr('To account', 'Ke akaun'),
                     _toAccountId,
                     (id) => setState(() => _toAccountId = id),
                   ),
@@ -232,8 +248,8 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
                 TextField(
                   controller: _note,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Nota (pilihan)',
+                  decoration: InputDecoration(
+                    labelText: tr('Note (optional)', 'Nota (pilihan)'),
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -241,7 +257,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
                 FilledButton.icon(
                   onPressed: _save,
                   icon: const Icon(Icons.check),
-                  label: const Text('Simpan'),
+                  label: Text(tr('Save', 'Simpan')),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                   ),
@@ -256,7 +272,10 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     final cats = book.categories(income: _type == EntryType.income);
     final chosen = book.categoryById(_categoryId);
     return [
-      Text('Kategori', style: Theme.of(context).textTheme.labelLarge),
+      Text(
+        tr('Category', 'Kategori'),
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
       const SizedBox(height: 6),
       Wrap(
         spacing: 6,

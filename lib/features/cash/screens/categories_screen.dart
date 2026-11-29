@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
+
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 
@@ -28,25 +30,32 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(c == null ? 'Kategori baru' : 'Ubah kategori'),
+        title: Text(
+          c == null
+              ? tr('New category', 'Kategori baru')
+              : tr('Edit category', 'Ubah kategori'),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'Nama'),
+              decoration: InputDecoration(labelText: tr('Name', 'Nama')),
             ),
             TextField(
               controller: emoji,
-              decoration: const InputDecoration(
-                labelText: 'Emoji (untuk widget)',
+              decoration: InputDecoration(
+                labelText: tr('Emoji (for the widget)', 'Emoji (untuk widget)'),
               ),
             ),
             TextField(
               controller: subs,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Subkategori, asingkan dengan koma',
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Subcategories, separated by commas',
+                  'Subkategori, asingkan dengan koma',
+                ),
               ),
             ),
           ],
@@ -55,15 +64,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           if (c != null)
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'delete'),
-              child: const Text('Padam'),
+              child: Text(tr('Delete', 'Padam')),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+            child: Text(tr('Cancel', 'Batal')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'save'),
-            child: const Text('Simpan'),
+            child: Text(tr('Save', 'Simpan')),
           ),
         ],
       ),
@@ -101,16 +110,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       child: Builder(
         builder: (context) => Scaffold(
           appBar: AppBar(
-            title: const Text('Kategori'),
-            bottom: const TabBar(
+            title: Text(tr('Categories', 'Kategori')),
+            bottom: TabBar(
               tabs: [
-                Tab(text: 'Keluar'),
-                Tab(text: 'Masuk'),
+                Tab(text: tr('Expense', 'Keluar')),
+                Tab(text: tr('Income', 'Masuk')),
               ],
             ),
           ),
           floatingActionButton: FloatingActionButton(
-            tooltip: 'Kategori baru',
+            tooltip: tr('New category', 'Kategori baru'),
             onPressed: book == null
                 ? null
                 : () =>

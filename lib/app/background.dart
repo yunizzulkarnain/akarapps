@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../features/solat/services/background_refresh.dart';
+import 'lang.dart';
 
 /// One daily background job (Android WorkManager) for the whole app.
 /// Each module adds its own work to [_dailyJobs]. A failing module does not
@@ -19,6 +20,7 @@ const _taskName = 'akarapps-daily-refresh';
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
+    await Lang.load(); // widget text in the user's language
     var allOk = true;
     for (final job in _dailyJobs) {
       try {

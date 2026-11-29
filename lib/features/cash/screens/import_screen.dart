@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
+
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
@@ -44,7 +46,7 @@ class _ImportScreenState extends State<ImportScreen> {
     setState(() {
       _busy = true;
       _result = null;
-      _status = 'Membaca fail...';
+      _status = tr('Reading file...', 'Membaca fail...');
     });
     try {
       final bytes = await files.first.xFile.readAsBytes();
@@ -67,14 +69,17 @@ class _ImportScreenState extends State<ImportScreen> {
       setState(() {
         _result = result;
         _status =
-            '${result.entries.length} rekod'
-            '${first == null ? '' : ' sejak ${monthLabel(first)}'}, '
-            '${result.accounts.length} akaun, '
-            '${result.categories.length} kategori.'
-            '${result.skipped > 0 ? '\n${result.skipped} baris tidak dapat dibaca.' : ''}';
+            '${result.entries.length} ${tr('entries', 'rekod')}'
+            '${first == null ? '' : ' ${tr('since', 'sejak')} ${monthLabel(first)}'}, '
+            '${result.accounts.length} ${tr('accounts', 'akaun')}, '
+            '${result.categories.length} ${tr('categories', 'kategori')}.'
+            '${result.skipped > 0 ? '\n${result.skipped} ${tr('rows could not be read.', 'baris tidak dapat dibaca.')}' : ''}';
       });
     } catch (e) {
-      setState(() => _status = 'Fail tidak dapat dibaca: $e');
+      setState(
+        () => _status =
+            '${tr('Could not read the file', 'Fail tidak dapat dibaca')}: $e',
+      );
     } finally {
       setState(() => _busy = false);
     }
@@ -84,7 +89,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final r = _result!;
     setState(() {
       _busy = true;
-      _status = 'Menyimpan...';
+      _status = tr('Saving...', 'Menyimpan...');
     });
     final book = await CashBook.open();
     await book.importAll(
@@ -96,28 +101,41 @@ class _ImportScreenState extends State<ImportScreen> {
     setState(() {
       _busy = false;
       _result = null;
-      _status = 'Siap! ${r.entries.length} rekod diimport.';
+      _status = tr(
+        'Done! ${r.entries.length} entries imported.',
+        'Siap! ${r.entries.length} rekod diimport.',
+      );
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Import dari Money Manager')),
+      appBar: AppBar(
+        title: Text(
+          tr('Import from Money Manager', 'Import dari Money Manager'),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Dalam Money Manager: More > Backup > Export Excel. '
-            'Kemudian pilih fail .xlsx itu di sini.\n\n'
-            'Boleh import lagi dengan fail baru: rekod yang sama tidak '
-            'akan berganda.',
+          Text(
+            tr(
+              'In Money Manager: More > Backup > Export Excel. '
+                  'Then choose that .xlsx file here.\n\n'
+                  'You can import again with a newer file: the same entries '
+                  'will not be doubled.',
+              'Dalam Money Manager: More > Backup > Export Excel. '
+                  'Kemudian pilih fail .xlsx itu di sini.\n\n'
+                  'Boleh import lagi dengan fail baru: rekod yang sama tidak '
+                  'akan berganda.',
+            ),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.upload_file),
-            label: const Text('Pilih fail Excel'),
+            label: Text(tr('Choose Excel file', 'Pilih fail Excel')),
           ),
           const SizedBox(height: 16),
           if (_busy) const LinearProgressIndicator(),
@@ -126,7 +144,7 @@ class _ImportScreenState extends State<ImportScreen> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _import,
-              child: const Text('Import sekarang'),
+              child: Text(tr('Import now', 'Import sekarang')),
             ),
           ],
         ],

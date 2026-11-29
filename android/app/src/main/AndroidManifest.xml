@@ -35,7 +35,7 @@
         <receiver
             android:name=".SolatWidgetProvider"
             android:exported="true"
-            android:label="Waktu Solat">
+            android:label="Prayer Times">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>

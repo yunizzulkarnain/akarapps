@@ -40,9 +40,10 @@ void main() {
     ]) {
       expect(days.first[k], isA<String>(), reason: k);
     }
-    expect(days.first['hijriText'], '21 Jamadilawal 1448');
+    expect(days.first['hijriText'], '21 Jumada al-Awwal 1448');
+    expect(j['names'], ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
     expect(days.first['asr'], '16:20');
-    expect(days.first['dateText'], 'Sabtu, 28 November 2026');
+    expect(days.first['dateText'], 'Saturday, 28 November 2026');
   });
 
   test('widget JSON carries the town name', () {

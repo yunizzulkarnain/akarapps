@@ -15,7 +15,7 @@ void main() {
   test('widget links find their module', () {
     expect(
       moduleById(Uri.parse('akarapps://solat').host)!.title,
-      'Waktu Solat',
+      'Prayer Times',
     );
     expect(moduleById('nope'), isNull);
     expect(moduleById(null), isNull);

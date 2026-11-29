@@ -37,7 +37,7 @@ jobs:
       - run: flutter build apk --release --build-number=${{ github.run_number }}
       # Google sign-in needs the signing key's SHA-1 (not secret).
       - name: Show signing fingerprint
-        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA1|SHA256" || true
+        run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA-1|SHA-256" || true
       - uses: actions/upload-artifact@v5
         with:
           name: akarapps-apk

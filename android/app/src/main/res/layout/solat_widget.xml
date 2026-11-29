@@ -20,7 +20,7 @@
         android:layout_height="wrap_content"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="Waktu Solat"
+        android:text="Prayer Times"
         android:textColor="@color/widget_text_dim"
         android:textSize="12sp" />
 
@@ -33,7 +33,7 @@
             android:id="@+id/next_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Buka app"
+            android:text="Open app"
             android:textColor="@color/widget_accent"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -73,7 +73,7 @@
                 android:id="@+id/name_0"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Subuh"
+                android:text="Fajr"
                 android:textColor="@color/widget_text_dim"
                 android:textSize="11sp" />
             <TextView
@@ -97,7 +97,7 @@
                 android:id="@+id/name_1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Zohor"
+                android:text="Dhuhr"
                 android:textColor="@color/widget_text_dim"
                 android:textSize="11sp" />
             <TextView
@@ -121,7 +121,7 @@
                 android:id="@+id/name_2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Asar"
+                android:text="Asr"
                 android:textColor="@color/widget_text_dim"
                 android:textSize="11sp" />
             <TextView
@@ -169,7 +169,7 @@
                 android:id="@+id/name_4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Isyak"
+                android:text="Isha"
                 android:textColor="@color/widget_text_dim"
                 android:textSize="11sp" />
             <TextView

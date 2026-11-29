@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
+
 import '../cloud/cash_cloud.dart';
 import '../cloud/cloud_config.dart';
 import '../services/cash_book.dart';
@@ -46,27 +48,34 @@ class _CloudScreenState extends State<CloudScreen> {
     final pw = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Kata laluan nota'),
+        title: Text(tr('Notes password', 'Kata laluan nota')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Nota disulitkan dengan kata laluan ini sebelum dihantar ke '
-              'awan. Guna kata laluan yang sama di telefon lain dan di web. '
-              'Jika hilang, nota di awan tidak boleh dibaca.',
+            Text(
+              tr(
+                'Notes are encrypted with this password before they go to '
+                    'the cloud. Use the same password on other phones and on '
+                    'the web. If you lose it, notes in the cloud cannot be read.',
+                'Nota disulitkan dengan kata laluan ini sebelum dihantar ke '
+                    'awan. Guna kata laluan yang sama di telefon lain dan di web. '
+                    'Jika hilang, nota di awan tidak boleh dibaca.',
+              ),
             ),
             TextField(
               controller: ctrl,
               obscureText: true,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Kata laluan'),
+              decoration: InputDecoration(
+                labelText: tr('Password', 'Kata laluan'),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Batal'),
+            child: Text(tr('Cancel', 'Batal')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, ctrl.text),
@@ -87,13 +96,18 @@ class _CloudScreenState extends State<CloudScreen> {
   Widget build(BuildContext context) {
     final book = _book;
     return Scaffold(
-      appBar: AppBar(title: const Text('Awan & Sync')),
+      appBar: AppBar(title: Text(tr('Cloud & Sync', 'Awan & Sync'))),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
           : !CloudConfig.ready
-          ? const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Sync awan belum disediakan dalam versi ini.'),
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                tr(
+                  'Cloud sync is not set up in this version.',
+                  'Sync awan belum disediakan dalam versi ini.',
+                ),
+              ),
             )
           : ListView(
               padding: const EdgeInsets.all(16),
@@ -101,28 +115,42 @@ class _CloudScreenState extends State<CloudScreen> {
                 if (_busy) const LinearProgressIndicator(),
                 ListTile(
                   leading: const Icon(Icons.account_circle),
-                  title: Text(cloud.email ?? 'Belum log masuk'),
+                  title: Text(
+                    cloud.email ?? tr('Not signed in', 'Belum log masuk'),
+                  ),
                   trailing: cloud.loggedIn
                       ? TextButton(
                           onPressed: _busy ? null : () => _run(cloud.signOut),
-                          child: const Text('Log keluar'),
+                          child: Text(tr('Sign out', 'Log keluar')),
                         )
                       : FilledButton(
                           onPressed: _busy ? null : () => _run(cloud.signIn),
-                          child: const Text('Log masuk Google'),
+                          child: Text(
+                            tr('Sign in with Google', 'Log masuk Google'),
+                          ),
                         ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.lock),
                   title: Text(
                     cloud.hasNotesKey
-                        ? 'Kata laluan nota: sudah ditetapkan'
-                        : 'Kata laluan nota: belum',
+                        ? tr(
+                            'Notes password: set',
+                            'Kata laluan nota: sudah ditetapkan',
+                          )
+                        : tr(
+                            'Notes password: not set',
+                            'Kata laluan nota: belum',
+                          ),
                   ),
                   trailing: cloud.loggedIn
                       ? TextButton(
                           onPressed: _busy ? null : _askPassword,
-                          child: Text(cloud.hasNotesKey ? 'Tukar' : 'Tetapkan'),
+                          child: Text(
+                            cloud.hasNotesKey
+                                ? tr('Change', 'Tukar')
+                                : tr('Set', 'Tetapkan'),
+                          ),
                         )
                       : null,
                 ),
@@ -133,14 +161,17 @@ class _CloudScreenState extends State<CloudScreen> {
                     builder: (_, s, _) => Text(
                       s.isNotEmpty
                           ? s
-                          : '${book.pending.length} perubahan belum dihantar',
+                          : tr(
+                              '${book.pending.length} changes not sent yet',
+                              '${book.pending.length} perubahan belum dihantar',
+                            ),
                     ),
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: _busy || !cloud.loggedIn || !cloud.hasNotesKey
                         ? null
                         : () => _run(() => cloud.syncNow(book)),
-                    child: const Text('Sync sekarang'),
+                    child: Text(tr('Sync now', 'Sync sekarang')),
                   ),
                 ),
                 if (_error.isNotEmpty)

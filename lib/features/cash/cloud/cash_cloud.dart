@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../app/lang.dart';
+
 import '../services/cash_book.dart';
 import 'cash_sync.dart';
 import 'cloud_api.dart';
@@ -59,7 +61,9 @@ class CashCloud {
     }
     final account = await google.authenticate();
     final idToken = account.authentication.idToken;
-    if (idToken == null) throw Exception('Google tidak beri token');
+    if (idToken == null) {
+      throw Exception(tr('Google gave no token', 'Google tidak beri token'));
+    }
     email = await api.login(idToken, 'Android');
     await _storage.write(key: _kToken, value: api.token);
     await _storage.write(key: _kEmail, value: email);
@@ -79,7 +83,9 @@ class CashCloud {
   /// Later (or on a new device): checks the password against the cloud.
   /// Returns an error text, or null when OK.
   Future<String?> setNotesPassword(String password) async {
-    if (password.length < 8) return 'Sekurang-kurangnya 8 aksara';
+    if (password.length < 8) {
+      return tr('At least 8 characters', 'Sekurang-kurangnya 8 aksara');
+    }
     final meta = await api.getMeta();
     final NoteCipher cipher;
     if (meta['notesSalt'] != null && meta['notesCheck'] != null) {
@@ -88,7 +94,7 @@ class CashCloud {
         base64Decode(meta['notesSalt']!),
       );
       if (!await cipher.passesCheck(meta['notesCheck']!)) {
-        return 'Kata laluan salah';
+        return tr('Wrong password', 'Kata laluan salah');
       }
     } else {
       final salt = NoteCipher.newSalt();
@@ -125,17 +131,20 @@ class CashCloud {
       final (got, sent) = await CashSync(book, api, _cipher!).run();
       final t = DateTime.now();
       status.value =
-          'Sync siap ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'
-          '${got + sent > 0 ? ' (terima $got, hantar $sent)' : ''}';
+          '${tr('Synced', 'Sync siap')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}'
+          '${got + sent > 0 ? tr(' (got $got, sent $sent)', ' (terima $got, hantar $sent)') : ''}';
     } on CloudError catch (e) {
       if (e.notLoggedIn) {
         await signOut();
-        status.value = 'Sila log masuk semula';
+        status.value = tr('Please sign in again', 'Sila log masuk semula');
       } else {
-        status.value = 'Sync gagal: ${e.message}';
+        status.value = '${tr('Sync failed', 'Sync gagal')}: ${e.message}';
       }
     } catch (e) {
-      status.value = 'Sync gagal (tiada internet?)';
+      status.value = tr(
+        'Sync failed (no internet?)',
+        'Sync gagal (tiada internet?)',
+      );
     } finally {
       _syncing = false;
     }

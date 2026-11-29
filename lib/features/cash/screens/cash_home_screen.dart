@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
+
 import '../logic/cash_summary.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
@@ -58,30 +60,35 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
         title: const Text('AkarCash'),
         actions: [
           IconButton(
-            tooltip: 'Akaun',
+            tooltip: tr('Accounts', 'Akaun'),
             icon: const Icon(Icons.account_balance_wallet_outlined),
             onPressed: () => _go(const AccountsScreen()),
           ),
           IconButton(
-            tooltip: 'Kategori',
+            tooltip: tr('Categories', 'Kategori'),
             icon: const Icon(Icons.category_outlined),
             onPressed: () => _go(const CategoriesScreen()),
           ),
           PopupMenuButton<String>(
             onSelected: (v) =>
                 _go(v == 'cloud' ? const CloudScreen() : const ImportScreen()),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'cloud', child: Text('Awan & Sync')),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'cloud',
+                child: Text(tr('Cloud & Sync', 'Awan & Sync')),
+              ),
               PopupMenuItem(
                 value: 'import',
-                child: Text('Import dari Money Manager'),
+                child: Text(
+                  tr('Import from Money Manager', 'Import dari Money Manager'),
+                ),
               ),
             ],
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Tambah',
+        tooltip: tr('Add', 'Tambah'),
         onPressed: book == null ? null : () => _go(const EntryEditScreen()),
         child: const Icon(Icons.add),
       ),
@@ -116,15 +123,19 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
         ),
         Row(
           children: [
-            _total('Masuk', totals.incomeSen, incomeColor),
-            _total('Keluar', totals.expenseSen, expenseColor),
-            _total('Baki', totals.netSen, null),
+            _total(tr('Income', 'Masuk'), totals.incomeSen, incomeColor),
+            _total(tr('Expense', 'Keluar'), totals.expenseSen, expenseColor),
+            _total(tr('Net', 'Baki'), totals.netSen, null),
           ],
         ),
         const Divider(height: 16),
         Expanded(
           child: days.isEmpty
-              ? const Center(child: Text('Tiada rekod bulan ini'))
+              ? Center(
+                  child: Text(
+                    tr('No entries this month', 'Tiada rekod bulan ini'),
+                  ),
+                )
               : ListView(
                   padding: const EdgeInsets.only(bottom: 88),
                   children: [
@@ -183,7 +194,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
     final String title;
     final String where;
     if (e.isTransfer) {
-      title = '🔁 Pindah';
+      title = '🔁 ${tr('Transfer', 'Pindah')}';
       where = '$account → ${book.accountById(e.toAccountId)?.name ?? '?'}';
     } else {
       final c = book.categoryById(e.categoryId);

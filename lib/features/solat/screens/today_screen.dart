@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
 import '../data/zones.dart';
 import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
@@ -91,8 +92,11 @@ class _TodayScreenState extends State<TodayScreen> {
   /// Returns true if the zone was set from location.
   Future<bool> _useLocation({required bool ask}) async {
     if (ask && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Mencari lokasi...')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Finding your location...', 'Mencari lokasi...')),
+        ),
+      );
     }
     try {
       final found = await locateZone(ask: ask);
@@ -141,7 +145,10 @@ class _TodayScreenState extends State<TodayScreen> {
       ); // keep the home screen widget in step
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Tidak dapat muat turun waktu solat.\n$e');
+        setState(
+          () => _error =
+              '${tr('Could not download prayer times.', 'Tidak dapat muat turun waktu solat.')}\n$e',
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -159,7 +166,9 @@ class _TodayScreenState extends State<TodayScreen> {
             children: [
               Flexible(
                 child: Text(
-                  _zone == null ? 'Pilih zon' : (_place ?? _zone!),
+                  _zone == null
+                      ? tr('Choose zone', 'Pilih zon')
+                      : (_place ?? _zone!),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -170,7 +179,7 @@ class _TodayScreenState extends State<TodayScreen> {
         actions: [
           if (_zone != null)
             IconButton(
-              tooltip: 'Muat semula',
+              tooltip: tr('Refresh', 'Muat semula'),
               onPressed: _loading ? null : () => _load(force: true),
               icon: const Icon(Icons.refresh),
             ),
@@ -185,7 +194,7 @@ class _TodayScreenState extends State<TodayScreen> {
       return Center(
         child: FilledButton(
           onPressed: _pickZone,
-          child: const Text('Pilih zon'),
+          child: Text(tr('Choose zone', 'Pilih zon')),
         ),
       );
     }
@@ -199,13 +208,14 @@ class _TodayScreenState extends State<TodayScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _error ?? 'Tiada data untuk hari ini.',
+                _error ??
+                    tr('No data for today.', 'Tiada data untuk hari ini.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () => _load(force: true),
-                child: const Text('Cuba lagi'),
+                child: Text(tr('Try again', 'Cuba lagi')),
               ),
             ],
           ),
@@ -224,7 +234,7 @@ class _TodayScreenState extends State<TodayScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // ---- Header: date, hijri, area ----
-          Text(malayDate(_now), style: theme.textTheme.titleLarge),
+          Text(longDate(_now), style: theme.textTheme.titleLarge),
           Text(hijriText(today.hijri), style: theme.textTheme.titleMedium),
           if (zone != null)
             Padding(
@@ -244,13 +254,21 @@ class _TodayScreenState extends State<TodayScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    Text('Waktu seterusnya', style: theme.textTheme.labelLarge),
+                    Text(
+                      tr('Next prayer', 'Waktu seterusnya'),
+                      style: theme.textTheme.labelLarge,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       '${next.name}  ${hhmm(next.time)}',
                       style: theme.textTheme.headlineMedium,
                     ),
-                    Text('dalam ${countdownText(next.time.difference(_now))}'),
+                    Text(
+                      tr('in %s', 'dalam %s').replaceFirst(
+                        '%s',
+                        countdownText(next.time.difference(_now)),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -266,8 +284,8 @@ class _TodayScreenState extends State<TodayScreen> {
               e.value,
               highlight: next != null && next.time == e.value,
             ),
-            if (e.key == 'Subuh')
-              _row(context, 'Syuruk', today.syuruk, minor: true),
+            if (e.value == today.fajr)
+              _row(context, tr('Sunrise', 'Syuruk'), today.syuruk, minor: true),
           ],
 
           // ---- Data source note ----
@@ -275,8 +293,8 @@ class _TodayScreenState extends State<TodayScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Text(
-                '${_info!.fromCache ? 'Disimpan' : 'Dimuat turun'} '
-                '${_info!.savedAt.toString().substring(0, 16)} • Sumber: JAKIM',
+                '${_info!.fromCache ? tr('Saved', 'Disimpan') : tr('Downloaded', 'Dimuat turun')} '
+                '${_info!.savedAt.toString().substring(0, 16)} • ${tr('Source', 'Sumber')}: JAKIM',
                 style: theme.textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),

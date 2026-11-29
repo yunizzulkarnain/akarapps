@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/lang.dart';
+
 import '../logic/cash_summary.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
@@ -34,18 +36,25 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(a == null ? 'Akaun baru' : 'Ubah akaun'),
+        title: Text(
+          a == null
+              ? tr('New account', 'Akaun baru')
+              : tr('Edit account', 'Ubah akaun'),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'Nama'),
+              decoration: InputDecoration(labelText: tr('Name', 'Nama')),
             ),
             TextField(
               controller: group,
-              decoration: const InputDecoration(
-                labelText: 'Kumpulan (Tunai, Bank, Simpanan...)',
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Group (Cash, Bank, Savings...)',
+                  'Kumpulan (Tunai, Bank, Simpanan...)',
+                ),
               ),
             ),
             TextField(
@@ -54,8 +63,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 decimal: true,
                 signed: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Baki permulaan (RM)',
+              decoration: InputDecoration(
+                labelText: tr('Opening balance (RM)', 'Baki permulaan (RM)'),
               ),
             ),
           ],
@@ -64,15 +73,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
           if (a != null)
             TextButton(
               onPressed: () => Navigator.pop(c, 'delete'),
-              child: const Text('Padam'),
+              child: Text(tr('Delete', 'Padam')),
             ),
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Batal'),
+            child: Text(tr('Cancel', 'Batal')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, 'save'),
-            child: const Text('Simpan'),
+            child: Text(tr('Save', 'Simpan')),
           ),
         ],
       ),
@@ -107,9 +116,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Widget build(BuildContext context) {
     final book = _book;
     return Scaffold(
-      appBar: AppBar(title: const Text('Akaun')),
+      appBar: AppBar(title: Text(tr('Accounts', 'Akaun'))),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Akaun baru',
+        tooltip: tr('New account', 'Akaun baru'),
         onPressed: book == null ? null : () => _edit(null),
         child: const Icon(Icons.add),
       ),
@@ -132,7 +141,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       padding: const EdgeInsets.only(bottom: 88),
       children: [
         ListTile(
-          title: const Text('Jumlah semua akaun'),
+          title: Text(tr('Total of all accounts', 'Jumlah semua akaun')),
           trailing: Text(
             formatRm(sumOf(book.accounts)),
             style: theme.textTheme.titleMedium,

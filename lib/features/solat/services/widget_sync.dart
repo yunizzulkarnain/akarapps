@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:home_widget/home_widget.dart';
 
+import '../../../app/lang.dart';
 import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
 
@@ -56,12 +57,21 @@ class WidgetSync {
     return jsonEncode({
       'zone': zone,
       'place': place ?? zone, // shown in the widget, e.g. "Kajang"
+      // Widget texts in the app language (Kotlin has English defaults).
+      'names': [
+        tr('Fajr', 'Subuh'),
+        tr('Dhuhr', 'Zohor'),
+        tr('Asr', 'Asar'),
+        'Maghrib',
+        tr('Isha', 'Isyak'),
+      ],
+      'inFormat': tr('in %s', 'dalam %s'),
       'days': [
         for (final d in days)
           if (!d.date.isBefore(today))
             {
               ...d.toJson(),
-              'dateText': malayDate(d.date),
+              'dateText': longDate(d.date),
               'hijriText': hijriText(d.hijri),
             },
       ],

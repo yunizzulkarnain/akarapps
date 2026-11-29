@@ -54,11 +54,11 @@ class MoneyManagerImport {
     List<CashAccount> existingAccounts = const [],
     List<CashCategory> existingCategories = const [],
   }) {
-    if (rows.isEmpty) throw const FormatException('Fail kosong');
+    if (rows.isEmpty) throw const FormatException('Empty file');
     final header = [for (final h in rows.first) '${h ?? ''}'.trim()];
     int col(String name) {
       final i = header.indexOf(name);
-      if (i < 0) throw FormatException('Tiada lajur "$name"');
+      if (i < 0) throw FormatException('Missing column "$name"');
       return i;
     }
 
@@ -128,7 +128,7 @@ class MoneyManagerImport {
           continue;
         }
         final income = typeText == 'Income';
-        final catName = text(r, cCat).isEmpty ? 'Lain-lain' : text(r, cCat);
+        final catName = text(r, cCat).isEmpty ? 'Other' : text(r, cCat);
         final key = '${income ? 'in' : 'out'}:$catName';
         final cat = categories.putIfAbsent(
           key,
@@ -185,9 +185,9 @@ class MoneyManagerImport {
 
   static String guessGroup(String name) {
     final n = name.toLowerCase();
-    if (n.contains('cash') || n.contains('tunai')) return 'Tunai';
+    if (n.contains('cash') || n.contains('tunai')) return 'Cash';
     if (n.contains('tabung') || n.contains('asb') || n.contains('asm')) {
-      return 'Simpanan';
+      return 'Savings';
     }
     return 'Bank';
   }
@@ -195,6 +195,11 @@ class MoneyManagerImport {
   static String guessEmoji(String category) {
     const map = {
       'makan': '🍛',
+      'food': '🍛',
+      'grocer': '🛒',
+      'car': '🚗',
+      'health': '💊',
+      'charity': '🤲',
       'runcit': '🛒',
       'bil': '🧾',
       'kereta': '🚗',

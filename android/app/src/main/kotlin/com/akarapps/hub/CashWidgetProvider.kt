@@ -19,7 +19,8 @@ import java.util.Locale
  *
  * JSON under "cash_json" (written by lib/features/cash/services/cash_widget_sync.dart):
  * { "date": "2026-11-29", "month": "2026-11",
- *   "todayText": "RM 30.50", "monthText": "Bulan ini RM 9,269.13",
+ *   "todayText": "RM 30.50", "monthText": "This month RM 9,269.13",
+ *   "todayLabel": "Spent today", "addLabel": "Add", "monthZeroText": "This month RM 0.00",
  *   "quick": [ { "id": "ab12...", "emoji": "🍛", "label": "Makan" }, ... ] }
  */
 class CashWidgetProvider : AkarWidgetProvider() {
@@ -42,7 +43,7 @@ class CashWidgetProvider : AkarWidgetProvider() {
             val raw = data.getString("cash_json", null)
             if (raw == null) {
                 // Nothing saved yet: the app has never been opened.
-                views.setTextViewText(R.id.today, "Buka app")
+                views.setTextViewText(R.id.today, "Open app")
                 for (cell in cellIds) views.setViewVisibility(cell, View.GONE)
                 return views
             }
@@ -58,8 +59,12 @@ class CashWidgetProvider : AkarWidgetProvider() {
             )
             views.setTextViewText(
                 R.id.month,
-                if (json.optString("month") == month) json.optString("monthText") else "Bulan ini RM 0.00",
+                if (json.optString("month") == month) json.optString("monthText") else json.optString("monthZeroText", "This month RM 0.00"),
             )
+
+            // Fixed labels in the app's language (English in the layout file).
+            views.setTextViewText(R.id.today_label, json.optString("todayLabel", "Spent today"))
+            views.setTextViewText(R.id.add_label, json.optString("addLabel", "Add"))
 
             val quick = json.optJSONArray("quick")
             for (i in cellIds.indices) {
@@ -74,7 +79,7 @@ class CashWidgetProvider : AkarWidgetProvider() {
                 openOnTap(context, views, cellIds[i], "akarapps://cash/add?cat=" + q.optString("id"))
             }
         } catch (e: Exception) {
-            views.setTextViewText(R.id.today, "Buka app") // bad data: never crash
+            views.setTextViewText(R.id.today, "Open app") // bad data: never crash
         }
         return views
     }

@@ -1,6 +1,8 @@
 /// Money helpers. All amounts are in sen (RM 1 = 100 sen).
 library;
 
+import '../../../app/lang.dart';
+
 /// 123450 -> "RM 1,234.50". Negative numbers get a minus sign in front.
 String formatRm(int sen, {bool withSymbol = true}) {
   final minus = sen < 0 ? '-' : '';
@@ -30,7 +32,21 @@ int? parseRm(String text) {
   return sen > 0 ? sen : null;
 }
 
-const _malayMonths = [
+const _monthsEn = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const _monthsMs = [
   'Jan',
   'Feb',
   'Mac',
@@ -44,10 +60,13 @@ const _malayMonths = [
   'Nov',
   'Dis',
 ];
-const _malayDays = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'];
+const _daysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _daysMs = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'];
 
 /// DateTime(2026, 11) -> "Nov 2026".
-String monthLabel(DateTime d) => '${_malayMonths[d.month - 1]} ${d.year}';
+String monthLabel(DateTime d) =>
+    '${(Lang.isMalay ? _monthsMs : _monthsEn)[d.month - 1]} ${d.year}';
 
-/// DateTime(2026, 11, 29) -> "Ahd" (short Malay day name).
-String dayShort(DateTime d) => _malayDays[d.weekday - 1];
+/// DateTime(2026, 11, 29) -> "Sun" / "Ahd".
+String dayShort(DateTime d) =>
+    (Lang.isMalay ? _daysMs : _daysEn)[d.weekday - 1];

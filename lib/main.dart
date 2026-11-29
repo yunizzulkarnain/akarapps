@@ -2,11 +2,13 @@ import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/background.dart';
+import 'app/lang.dart';
 import 'app/home_screen.dart';
 import 'app/modules.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Lang.load();
   registerDailyJobs(); // background work for all modules; no need to wait
   runApp(const AkarApps());
 }
@@ -45,6 +47,14 @@ class _AkarAppsState extends State<AkarApps> {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuild everything when the language changes.
+    return ValueListenableBuilder(
+      valueListenable: Lang.current,
+      builder: (context, lang, _) => _app(),
+    );
+  }
+
+  Widget _app() {
     return MaterialApp(
       navigatorKey: _nav,
       title: 'AkarApps',

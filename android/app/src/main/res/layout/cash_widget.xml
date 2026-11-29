@@ -23,9 +23,10 @@
         android:orientation="vertical"
         android:paddingHorizontal="8dp">
         <TextView
+            android:id="@+id/today_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Belanja hari ini"
+            android:text="Spent today"
             android:textColor="@color/widget_text_dim"
             android:textSize="10sp" />
         <TextView
@@ -108,7 +109,7 @@
         android:orientation="vertical">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="+" android:textColor="@color/widget_accent" android:textSize="24sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Tambah" android:textColor="@color/widget_text" android:textSize="10sp" />
+        <TextView android:id="@+id/add_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Add" android:textColor="@color/widget_text" android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>

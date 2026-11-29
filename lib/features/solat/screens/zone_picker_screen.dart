@@ -1,3 +1,5 @@
+import '../../../app/lang.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/zones.dart';
@@ -57,15 +59,18 @@ class _ZonePickerScreenState extends State<ZonePickerScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pilih zon')),
+      appBar: AppBar(title: Text(tr('Choose zone', 'Pilih zon'))),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Cari kawasan, negeri atau kod',
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: tr(
+                  'Search area, state or code',
+                  'Cari kawasan, negeri atau kod',
+                ),
                 border: OutlineInputBorder(),
               ),
               onChanged: (v) => setState(() => _query = v.trim()),
@@ -73,14 +78,19 @@ class _ZonePickerScreenState extends State<ZonePickerScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.my_location),
-            title: const Text('Guna lokasi semasa'),
-            subtitle: const Text('Zon dan nama bandar ikut lokasi telefon'),
+            title: Text(tr('Use current location', 'Guna lokasi semasa')),
+            subtitle: Text(
+              tr(
+                'Zone and town name from the phone location',
+                'Zon dan nama bandar ikut lokasi telefon',
+              ),
+            ),
             onTap: () => Navigator.pop(context, ZonePickerScreen.useLocation),
           ),
           const Divider(height: 1),
           Expanded(
             child: rows.isEmpty
-                ? const Center(child: Text('Tiada zon dijumpai'))
+                ? Center(child: Text(tr('No zone found', 'Tiada zon dijumpai')))
                 : ListView(children: rows),
           ),
         ],
