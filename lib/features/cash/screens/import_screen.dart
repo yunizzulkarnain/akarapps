@@ -38,10 +38,10 @@ class _ImportScreenState extends State<ImportScreen> {
   MoneyManagerImport? _result;
 
   Future<void> _pick() async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['xlsx'],
-    );
+    // Any file type: files shared from WhatsApp or other apps often don't
+    // say they are Excel, and a strict filter hides or greys them out.
+    // We check the content ourselves below.
+    final files = await FilePicker.pickFiles(type: FileType.any);
     if (files.isEmpty) return;
     setState(() {
       _busy = true;
@@ -50,6 +50,15 @@ class _ImportScreenState extends State<ImportScreen> {
     });
     try {
       final bytes = await files.first.xFile.readAsBytes();
+      // Every .xlsx file is a zip file, which starts with "PK".
+      if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
+        throw FormatException(
+          tr(
+            'This is not an Excel (.xlsx) file.',
+            'Ini bukan fail Excel (.xlsx).',
+          ),
+        );
+      }
       final book = await CashBook.open();
       final accounts = book.accounts;
       final categories = [
