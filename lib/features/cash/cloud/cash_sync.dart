@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../services/cash_book.dart';
+import '../services/receipts.dart';
 import 'cloud_api.dart';
 import 'note_cipher.dart';
 
@@ -22,7 +24,16 @@ class CashSync {
   final CashBook book;
   final CloudApi api;
   final NoteCipher cipher;
-  CashSync(this.book, this.api, this.cipher);
+
+  /// Reads a receipt from this device (null if missing). Replaceable in tests.
+  final Future<Uint8List?> Function(String name) readFile;
+
+  CashSync(
+    this.book,
+    this.api,
+    this.cipher, {
+    Future<Uint8List?> Function(String name)? readFile,
+  }) : readFile = readFile ?? Receipts.localBytes;
 
   /// Returns (received, sent) counts.
   Future<(int, int)> run() async {
@@ -86,8 +97,31 @@ class CashSync {
       }
       await book.saveSynced();
     }
+    await _syncFiles();
     book.lastSyncAt = DateTime.now().millisecondsSinceEpoch;
     await book.saveSynced();
     return (received, todo.length);
+  }
+
+  /// Receipts: upload new ones (encrypted), delete removed ones.
+  /// One file failing does not stop the others; it is tried next time.
+  Future<void> _syncFiles() async {
+    for (final name in book.pendingDeletes.toList()) {
+      try {
+        await api.deleteFile(name);
+        book.pendingDeletes.remove(name);
+      } catch (_) {}
+    }
+    for (final name in book.pendingUploads.toList()) {
+      try {
+        final bytes = await readFile(name);
+        if (bytes != null) {
+          await api.putFile(name, await cipher.encryptBytes(bytes));
+        }
+        // Missing here (e.g. added on another device): nothing to send.
+        book.pendingUploads.remove(name);
+      } catch (_) {}
+    }
+    await book.saveSynced();
   }
 }

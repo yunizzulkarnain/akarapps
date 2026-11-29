@@ -9,6 +9,7 @@ import '../../../app/google_login.dart';
 import '../../../app/lang.dart';
 
 import '../services/cash_book.dart';
+import '../services/receipts.dart';
 import 'cash_sync.dart';
 import 'cloud_api.dart';
 import 'cloud_config.dart';
@@ -41,7 +42,17 @@ class CashCloud {
   bool get loggedIn => api.token != null;
   bool get hasNotesKey => _cipher != null;
 
+  /// Downloads and decrypts one receipt (used by [Receipts.load]).
+  Future<Uint8List> downloadReceipt(String name) async {
+    final cipher = _cipher;
+    if (cipher == null || !loggedIn) {
+      throw StateError('Sign in and set the notes password first');
+    }
+    return cipher.decryptBytes(await api.getFile(name));
+  }
+
   Future<void> load() async {
+    Receipts.download ??= downloadReceipt;
     if (_loaded) return;
     _loaded = true;
     try {
@@ -152,9 +163,19 @@ class CashCloud {
     }
     final salt = NoteCipher.newSalt();
     final cipher = await NoteCipher.fromPassword(password, salt);
+    // Receipts only in the cloud (added elsewhere) are fetched with the old
+    // key first, so they can be re-uploaded with the new one.
+    for (final name in book.allFiles) {
+      try {
+        await Receipts.load(name);
+      } catch (_) {}
+    }
     // Mark first, then switch keys: if the app stops halfway, the next sync
     // still sends everything with whichever key is saved.
     book.markTextForResend();
+    for (final name in book.allFiles) {
+      book.markFileUpload(name);
+    }
     await api.putMeta('notesSalt', base64Encode(salt));
     await api.putMeta('notesCheck', await cipher.makeCheck());
     _cipher = cipher;

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:akarapps/features/cash/cloud/cash_sync.dart';
 import 'package:akarapps/features/cash/cloud/cloud_api.dart';
@@ -14,6 +16,18 @@ class FakeCloud extends CloudApi {
   final rows = <String, Map<String, dynamic>>{}; // "kind:id" -> row
   int seq = 0;
   int pageSize = 3; // small, to test paging
+  final files = <String, List<int>>{};
+
+  @override
+  Future<void> putFile(String name, List<int> bytes) async =>
+      files[name] = bytes;
+
+  @override
+  Future<Uint8List> getFile(String name) async =>
+      Uint8List.fromList(files[name]!);
+
+  @override
+  Future<void> deleteFile(String name) async => files.remove(name);
 
   @override
   Future<void> push(List<Map<String, dynamic>> items) async {
@@ -160,5 +174,50 @@ void main() {
     final note = jsonDecode(row['data'] as String)['note'] as String;
     expect(await newCipher.decrypt(note), 'kopi');
     expect(() => cipher.decrypt(note), throwsA(anything));
+  });
+
+  test('receipts: uploaded encrypted, deletes reach the cloud', () async {
+    final cloud = FakeCloud();
+    final phone = CashBook.fresh();
+    final photo = Uint8List.fromList(List.generate(500, (i) => i % 251));
+    final onPhone = {'r1.jpg': photo};
+    phone.markFileUpload('r1.jpg');
+    phone.markFileUpload('gone.jpg'); // not on this phone: skipped
+    await CashSync(
+      phone,
+      cloud,
+      cipher,
+      readFile: (n) async => onPhone[n],
+    ).run();
+    expect(phone.pendingUploads, isEmpty);
+    expect(cloud.files.keys, ['r1.jpg']);
+    expect(cloud.files['r1.jpg'], isNot(photo)); // encrypted
+    expect(await cipher.decryptBytes(cloud.files['r1.jpg']!), photo);
+
+    phone.markFileDelete('r1.jpg');
+    await CashSync(phone, cloud, cipher, readFile: (n) async => null).run();
+    expect(cloud.files, isEmpty);
+    expect(phone.pendingDeletes, isEmpty);
+  });
+
+  test('old saves upload every existing receipt once', () async {
+    final dir = await Directory.systemTemp.createTemp('akarcash');
+    final f = File('${dir.path}/akarcash.json');
+    await f.writeAsString(
+      jsonEncode({
+        'entries': [
+          CashEntry(
+            type: EntryType.expense,
+            amountSen: 1,
+            accountId: 'a',
+            files: ['x.jpg'],
+            time: DateTime(2026),
+          ).toJson(),
+        ],
+      }),
+    );
+    final book = await CashBook.loadFrom(f);
+    expect(book.pendingUploads, {'x.jpg'});
+    await dir.delete(recursive: true);
   });
 }

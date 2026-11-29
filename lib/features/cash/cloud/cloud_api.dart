@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -59,6 +60,41 @@ class CloudApi {
       r['last'] as int,
       r['more'] as bool,
     );
+  }
+
+  // ---- Receipt files (already encrypted by the caller) ----
+
+  Uri _file(String name) =>
+      Uri.parse('$baseUrl/files/${Uri.encodeComponent(name)}');
+
+  Map<String, String> get _auth => {
+    if (token != null) 'authorization': 'Bearer $token',
+  };
+
+  Future<void> putFile(String name, List<int> bytes) async {
+    final res = await _http
+        .put(
+          _file(name),
+          headers: {..._auth, 'content-type': 'application/octet-stream'},
+          body: bytes,
+        )
+        .timeout(const Duration(minutes: 2));
+    if (res.statusCode != 200) throw CloudError(res.statusCode, res.body);
+  }
+
+  Future<Uint8List> getFile(String name) async {
+    final res = await _http
+        .get(_file(name), headers: _auth)
+        .timeout(const Duration(minutes: 2));
+    if (res.statusCode != 200) throw CloudError(res.statusCode, res.body);
+    return res.bodyBytes;
+  }
+
+  Future<void> deleteFile(String name) async {
+    final res = await _http.delete(_file(name), headers: _auth);
+    if (res.statusCode != 200 && res.statusCode != 404) {
+      throw CloudError(res.statusCode, res.body);
+    }
   }
 
   Future<Map<String, String>> getMeta() async =>

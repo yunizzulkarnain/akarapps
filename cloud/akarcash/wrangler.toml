@@ -9,3 +9,7 @@ compatibility_date = "2026-11-01"
 binding = "DB"
 database_name = "akarcash"
 database_id = "8c1a8564-99f8-447a-9962-f5aa9b0850a4"
+
+[[r2_buckets]]
+binding = "RECEIPTS"
+bucket_name = "akarcash-receipts"

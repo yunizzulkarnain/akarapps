@@ -13,6 +13,13 @@
 //   GET  /sync/pull?since=N                -> {items, last, more}
 //   GET  /meta                              -> {key: value, ...}
 //   PUT  /meta          {key, value}
+//   PUT  /files/<name>  body = encrypted receipt bytes (max 20 MB)
+//   GET  /files/<name>  -> the encrypted bytes
+//   DELETE /files/<name>
+//
+// Receipts live in the R2 bucket "akarcash-receipts" (binding RECEIPTS)
+// under "<user>/<name>". They are encrypted on the phone with the notes
+// key, so R2 only ever holds unreadable bytes.
 //
 // Sync rule: newest "updated" wins. Every saved change gets the next "seq"
 // number, so a device asks "give me everything after seq N".
@@ -84,6 +91,32 @@ async function route(request, env) {
     const items = results.slice(0, PULL_PAGE);
     const last = items.length ? items[items.length - 1].seq : since;
     return json({ items, last, more });
+  }
+
+  if (path.startsWith('/files/')) {
+    const name = decodeURIComponent(path.slice('/files/'.length));
+    // Our file names: "<entry id>_<time>_<original name>"; keep them simple.
+    if (!/^[A-Za-z0-9._ ()-]{1,200}$/.test(name)) throw new HttpError(400, 'bad file name');
+    const key = `${user}/${name}`;
+    if (method === 'PUT') {
+      const size = parseInt(request.headers.get('content-length') || '0', 10);
+      if (size > 20 * 1024 * 1024) throw new HttpError(413, 'file too big (20 MB max)');
+      await env.RECEIPTS.put(key, request.body, {
+        httpMetadata: { contentType: 'application/octet-stream' },
+      });
+      return json({ ok: true });
+    }
+    if (method === 'GET') {
+      const obj = await env.RECEIPTS.get(key);
+      if (!obj) throw new HttpError(404, 'no such file');
+      return new Response(obj.body, {
+        headers: { 'content-type': 'application/octet-stream' },
+      });
+    }
+    if (method === 'DELETE') {
+      await env.RECEIPTS.delete(key);
+      return json({ ok: true });
+    }
   }
 
   if (path === '/meta' && method === 'GET') {
@@ -186,7 +219,7 @@ function cors(res) {
   const h = new Headers(res.headers);
   h.set('Access-Control-Allow-Origin', '*');
   h.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-  h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   return new Response(res.body, { status: res.status, headers: h });
 }
 

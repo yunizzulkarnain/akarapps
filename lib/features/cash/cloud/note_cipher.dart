@@ -51,6 +51,21 @@ class NoteCipher {
     return prefix + base64Encode(box.concatenation());
   }
 
+  /// Receipt files: nonce (12) + ciphertext + tag (16), same key as notes.
+  Future<Uint8List> encryptBytes(List<int> plain) async {
+    final box = await _aes.encrypt(plain, secretKey: _key);
+    return Uint8List.fromList(box.concatenation());
+  }
+
+  Future<Uint8List> decryptBytes(List<int> stored) async {
+    final box = SecretBox.fromConcatenation(
+      stored,
+      nonceLength: 12,
+      macLength: 16,
+    );
+    return Uint8List.fromList(await _aes.decrypt(box, secretKey: _key));
+  }
+
   /// Plain text in = plain text out (old or unencrypted data).
   /// Throws if the password is wrong.
   Future<String> decrypt(String stored) async {

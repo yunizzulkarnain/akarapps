@@ -24,6 +24,10 @@ class CashBook {
   /// Items changed on this phone and not yet sent, as "kind:id".
   final Set<String> pending;
 
+  /// Receipt files waiting to be uploaded / deleted in the cloud.
+  final Set<String> pendingUploads;
+  final Set<String> pendingDeletes;
+
   /// Last change number received from the cloud.
   int syncSeq;
 
@@ -44,9 +48,13 @@ class CashBook {
     this._entries,
     this.lastAccountId, {
     Set<String>? pending,
+    Set<String>? pendingUploads,
+    Set<String>? pendingDeletes,
     this.syncSeq = 0,
     this.lastSyncAt = 0,
-  }) : pending = pending ?? {};
+  }) : pending = pending ?? {},
+       pendingUploads = pendingUploads ?? {},
+       pendingDeletes = pendingDeletes ?? {};
 
   /// Empty book with the default accounts and categories (used for tests
   /// and on first launch).
@@ -100,6 +108,16 @@ class CashBook {
       list('entries').map(CashEntry.fromJson).toList(),
       j['lastAccount'] as String?,
       pending: ((j['pending'] as List?) ?? const []).cast<String>().toSet(),
+      // Older saves had no upload list: upload every receipt once.
+      pendingUploads: j.containsKey('pendingUploads')
+          ? (j['pendingUploads'] as List).cast<String>().toSet()
+          : {
+              for (final e in list('entries'))
+                ...((e['files'] as List?) ?? const []).cast<String>(),
+            },
+      pendingDeletes: ((j['pendingDeletes'] as List?) ?? const [])
+          .cast<String>()
+          .toSet(),
       syncSeq: (j['syncSeq'] as int?) ?? 0,
       lastSyncAt: (j['lastSyncAt'] as int?) ?? 0,
     );
@@ -109,6 +127,8 @@ class CashBook {
     'version': 1,
     'lastAccount': lastAccountId,
     'pending': pending.toList(),
+    'pendingUploads': pendingUploads.toList(),
+    'pendingDeletes': pendingDeletes.toList(),
     'syncSeq': syncSeq,
     'lastSyncAt': lastSyncAt,
     'accounts': [for (final a in _accounts) a.toJson()],
@@ -237,6 +257,21 @@ class CashBook {
   }
 
   // ---- Sync helpers ----
+
+  /// A receipt was added on this device: upload it at the next sync.
+  void markFileUpload(String name) {
+    pendingDeletes.remove(name);
+    pendingUploads.add(name);
+  }
+
+  /// A receipt was removed: delete the cloud copy at the next sync.
+  void markFileDelete(String name) {
+    pendingUploads.remove(name);
+    pendingDeletes.add(name);
+  }
+
+  /// Every receipt of every live entry (e.g. to re-upload after a new key).
+  List<String> get allFiles => [for (final e in entries) ...e.files];
 
   /// After a notes password change: every entry with text is sent again,
   /// encrypted with the new key.

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -11,6 +11,7 @@ import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import '../services/receipts.dart';
+import '../services/save_file.dart';
 
 /// Add or edit one entry, as simple rows:
 /// type, date, account, category, amount, note, description, receipts.
@@ -256,18 +257,13 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
       ),
     );
     if (how == null) return;
-    String? path;
+    String name;
+    Uint8List bytes;
     if (how == 'file') {
       final files = await FilePicker.pickFiles(type: FileType.any);
       if (files.isEmpty) return;
-      path = files.first.path;
-      if (path == null) {
-        // Some apps (e.g. Drive) give no file path: save the bytes first.
-        final f = files.first;
-        final tmp = File('${Directory.systemTemp.path}/${f.name}');
-        await tmp.writeAsBytes(await f.xFile.readAsBytes());
-        path = tmp.path;
-      }
+      name = files.first.name;
+      bytes = await files.first.xFile.readAsBytes();
     } else {
       final img = await ImagePicker().pickImage(
         source: how == 'camera' ? ImageSource.camera : ImageSource.gallery,
@@ -275,15 +271,43 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
         maxWidth: 2000,
       );
       if (img == null) return;
-      path = img.path;
+      name = img.name;
+      bytes = await img.readAsBytes();
     }
-    final name = await Receipts.add(_id, File(path));
-    setState(() => _files.add(name));
+    if (bytes.length > 20 * 1024 * 1024) {
+      return _snack(
+        tr('File too big (20 MB max)', 'Fail terlalu besar (maks 20 MB)'),
+      );
+    }
+    final stored = await Receipts.addBytes(_id, name, bytes);
+    setState(() => _files.add(stored));
   }
 
   Future<void> _openReceipt(String name) async {
-    final f = await Receipts.file(name);
-    await OpenFilex.open(f.path);
+    try {
+      if (!kIsWeb) {
+        await OpenFilex.open(await Receipts.localPath(name));
+        return;
+      }
+      final bytes = await Receipts.load(name);
+      if (!mounted) return;
+      if (Receipts.isImage(name)) {
+        await showDialog<void>(
+          context: context,
+          builder: (c) =>
+              Dialog(child: InteractiveViewer(child: Image.memory(bytes))),
+        );
+      } else {
+        saveBytes(Receipts.label(name), bytes); // browser download
+      }
+    } catch (e) {
+      _snack(
+        tr(
+          'Could not open the receipt (sign in and sync first?)',
+          'Tidak dapat buka resit (log masuk dan sync dulu?)',
+        ),
+      );
+    }
   }
 
   Future<void> _removeReceipt(String name) async {
@@ -444,15 +468,14 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           ),
         ),
       ),
-      // 6. Receipts (phone only for now: files are kept on the phone)
-      if (!kIsWeb)
-        _Row(
-          label: tr('Receipt', 'Resit'),
-          value: tr('Add photo or file', 'Tambah gambar atau fail'),
-          valueColor: hint,
-          icon: Icons.add_a_photo_outlined,
-          onTap: _addReceipt,
-        ),
+      // 6. Receipts (encrypted copies go to the cloud at the next sync)
+      _Row(
+        label: tr('Receipt', 'Resit'),
+        value: tr('Add photo or file', 'Tambah gambar atau fail'),
+        valueColor: hint,
+        icon: Icons.add_a_photo_outlined,
+        onTap: _addReceipt,
+      ),
       if (_files.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
