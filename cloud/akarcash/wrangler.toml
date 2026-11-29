@@ -1,0 +1,11 @@
+# For deploying by hand with `npx wrangler deploy` (optional; Claude deploys
+# through the Cloudflare API). Secrets/vars are set in the Cloudflare dashboard:
+# GOOGLE_CLIENT_IDS and ALLOWED_EMAILS.
+name = "akarcash-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "akarcash"
+database_id = "8c1a8564-99f8-447a-9962-f5aa9b0850a4"

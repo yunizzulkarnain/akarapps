@@ -1,0 +1,33 @@
+-- AkarCash cloud database (Cloudflare D1, name "akarcash").
+-- Apply with: wrangler d1 execute akarcash --remote --file=schema.sql
+-- (or the D1 console). Safe to run again.
+
+-- Every account, category and entry, one row each, stored as JSON.
+-- Notes inside "data" are encrypted on the phone before upload.
+CREATE TABLE IF NOT EXISTS items (
+  user    TEXT    NOT NULL,           -- Google email of the owner
+  kind    TEXT    NOT NULL,           -- 'account' | 'category' | 'entry'
+  id      TEXT    NOT NULL,           -- same id as on the phone
+  updated INTEGER NOT NULL,           -- phone's update time (ms); newest wins
+  deleted INTEGER NOT NULL DEFAULT 0, -- 1 = deleted (kept so other devices learn it)
+  data    TEXT    NOT NULL,           -- the item as JSON
+  seq     INTEGER NOT NULL,           -- change number; devices ask "what changed after N?"
+  PRIMARY KEY (user, kind, id)
+);
+CREATE INDEX IF NOT EXISTS items_seq ON items (user, seq);
+
+-- Logged-in devices. Only a SHA-256 hash of each token is stored.
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT    PRIMARY KEY,
+  user       TEXT    NOT NULL,
+  device     TEXT,
+  created    INTEGER NOT NULL
+);
+
+-- Small per-user settings, e.g. the salt used to make the notes key.
+CREATE TABLE IF NOT EXISTS meta (
+  user  TEXT NOT NULL,
+  key   TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (user, key)
+);

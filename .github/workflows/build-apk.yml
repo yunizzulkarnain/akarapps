@@ -35,6 +35,9 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/akarapps-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
       - run: flutter build apk --release --build-number=${{ github.run_number }}
+      # Google sign-in needs the signing key's SHA-1 (not secret).
+      - name: Show signing fingerprint
+        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA1|SHA256" || true
       - uses: actions/upload-artifact@v5
         with:
           name: akarapps-apk

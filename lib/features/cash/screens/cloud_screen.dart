@@ -1,0 +1,157 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../cloud/cash_cloud.dart';
+import '../cloud/cloud_config.dart';
+import '../services/cash_book.dart';
+
+/// "Awan & Sync": Google login, notes password, sync status.
+class CloudScreen extends StatefulWidget {
+  const CloudScreen({super.key});
+
+  @override
+  State<CloudScreen> createState() => _CloudScreenState();
+}
+
+class _CloudScreenState extends State<CloudScreen> {
+  final cloud = CashCloud.instance;
+  CashBook? _book;
+  bool _busy = false;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      await cloud.load();
+      final b = await CashBook.open();
+      if (mounted) setState(() => _book = b);
+    }();
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      await job();
+    } catch (e) {
+      _error = '$e';
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _askPassword() async {
+    final ctrl = TextEditingController();
+    final pw = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Kata laluan nota'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Nota disulitkan dengan kata laluan ini sebelum dihantar ke '
+              'awan. Guna kata laluan yang sama di telefon lain dan di web. '
+              'Jika hilang, nota di awan tidak boleh dibaca.',
+            ),
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Kata laluan'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, ctrl.text),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (pw == null) return;
+    await _run(() async {
+      final err = await cloud.setNotesPassword(pw);
+      if (err != null) throw err;
+      await cloud.syncNow(_book!);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final book = _book;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Awan & Sync')),
+      body: book == null
+          ? const Center(child: CircularProgressIndicator())
+          : !CloudConfig.ready
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Sync awan belum disediakan dalam versi ini.'),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_busy) const LinearProgressIndicator(),
+                ListTile(
+                  leading: const Icon(Icons.account_circle),
+                  title: Text(cloud.email ?? 'Belum log masuk'),
+                  trailing: cloud.loggedIn
+                      ? TextButton(
+                          onPressed: _busy ? null : () => _run(cloud.signOut),
+                          child: const Text('Log keluar'),
+                        )
+                      : FilledButton(
+                          onPressed: _busy ? null : () => _run(cloud.signIn),
+                          child: const Text('Log masuk Google'),
+                        ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.lock),
+                  title: Text(
+                    cloud.hasNotesKey
+                        ? 'Kata laluan nota: sudah ditetapkan'
+                        : 'Kata laluan nota: belum',
+                  ),
+                  trailing: cloud.loggedIn
+                      ? TextButton(
+                          onPressed: _busy ? null : _askPassword,
+                          child: Text(cloud.hasNotesKey ? 'Tukar' : 'Tetapkan'),
+                        )
+                      : null,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.sync),
+                  title: ValueListenableBuilder(
+                    valueListenable: cloud.status,
+                    builder: (_, s, _) => Text(
+                      s.isNotEmpty
+                          ? s
+                          : '${book.pending.length} perubahan belum dihantar',
+                    ),
+                  ),
+                  trailing: FilledButton.tonal(
+                    onPressed: _busy || !cloud.loggedIn || !cloud.hasNotesKey
+                        ? null
+                        : () => _run(() => cloud.syncNow(book)),
+                    child: const Text('Sync sekarang'),
+                  ),
+                ),
+                if (_error.isNotEmpty)
+                  Text(
+                    _error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}

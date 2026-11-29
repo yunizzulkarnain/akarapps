@@ -1,0 +1,78 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+/// Talks to the AkarCash Worker (cloud/akarcash/worker.js).
+class CloudApi {
+  final String baseUrl;
+  final http.Client _http;
+  String? token; // this device's login token from /auth/google
+
+  CloudApi(this.baseUrl, {http.Client? client, this.token})
+    : _http = client ?? http.Client();
+
+  Map<String, String> get _headers => {
+    'content-type': 'application/json',
+    if (token != null) 'authorization': 'Bearer $token',
+  };
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
+    final req = http.Request(method, Uri.parse('$baseUrl$path'))
+      ..headers.addAll(_headers);
+    if (body != null) req.body = jsonEncode(body);
+    final res = await http.Response.fromStream(
+      await _http.send(req).timeout(const Duration(seconds: 30)),
+    );
+    final data = res.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode != 200) {
+      throw CloudError(res.statusCode, '${data['error'] ?? res.body}');
+    }
+    return data;
+  }
+
+  /// Google sign-in token -> this device's own token. Returns the email.
+  Future<String> login(String googleIdToken, String device) async {
+    final r = await _send('POST', '/auth/google', {
+      'idToken': googleIdToken,
+      'device': device,
+    });
+    token = r['token'] as String;
+    return r['email'] as String;
+  }
+
+  Future<void> logout() => _send('POST', '/auth/logout');
+
+  Future<void> push(List<Map<String, dynamic>> items) =>
+      _send('POST', '/sync/push', {'items': items});
+
+  /// Changes after [since]: (items, last seq, more pages waiting).
+  Future<(List<Map<String, dynamic>>, int, bool)> pull(int since) async {
+    final r = await _send('GET', '/sync/pull?since=$since');
+    return (
+      (r['items'] as List).cast<Map<String, dynamic>>(),
+      r['last'] as int,
+      r['more'] as bool,
+    );
+  }
+
+  Future<Map<String, String>> getMeta() async =>
+      (await _send('GET', '/meta')).cast<String, String>();
+
+  Future<void> putMeta(String key, String value) =>
+      _send('PUT', '/meta', {'key': key, 'value': value});
+}
+
+class CloudError implements Exception {
+  final int status;
+  final String message;
+  CloudError(this.status, this.message);
+  bool get notLoggedIn => status == 401;
+  @override
+  String toString() => 'Cloud $status: $message';
+}

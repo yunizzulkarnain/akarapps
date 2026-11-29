@@ -1,0 +1,76 @@
+import 'dart:convert';
+
+import '../services/cash_book.dart';
+import 'cloud_api.dart';
+import 'note_cipher.dart';
+
+/// Two-way sync between the phone (CashBook) and the cloud (D1 via Worker).
+///
+/// 1. Pull: ask for every change after the last change number we saw,
+///    keep the newer version of each item.
+/// 2. Push: send everything changed on this phone since the last push.
+/// Notes are encrypted before sending and decrypted after receiving.
+class CashSync {
+  static const pushChunk = 400; // Worker accepts up to 500 per call
+
+  final CashBook book;
+  final CloudApi api;
+  final NoteCipher cipher;
+  CashSync(this.book, this.api, this.cipher);
+
+  /// Returns (received, sent) counts.
+  Future<(int, int)> run() async {
+    var received = 0;
+    var more = true;
+    while (more) {
+      final (items, last, hasMore) = await api.pull(book.syncSeq);
+      final decoded = <(String, Map<String, dynamic>)>[];
+      for (final it in items) {
+        final json = jsonDecode(it['data'] as String) as Map<String, dynamic>;
+        if (json['note'] is String) {
+          json['note'] = await cipher.decrypt(json['note'] as String);
+        }
+        decoded.add((it['kind'] as String, json));
+      }
+      book.applyRemote(decoded);
+      book.syncSeq = last;
+      await book.saveSynced(); // save after each page: safe to stop midway
+      received += items.length;
+      more = hasMore;
+    }
+
+    final todo = book.pendingItems();
+    for (var i = 0; i < todo.length; i += pushChunk) {
+      final chunk = todo.sublist(
+        i,
+        i + pushChunk > todo.length ? todo.length : i + pushChunk,
+      );
+      final items = <Map<String, dynamic>>[];
+      for (final (key, json) in chunk) {
+        final copy = Map<String, dynamic>.of(json);
+        if (copy['note'] is String) {
+          copy['note'] = await cipher.encrypt(copy['note'] as String);
+        }
+        items.add({
+          'kind': key.split(':').first,
+          'id': copy['id'],
+          'updated': copy['updated'],
+          'deleted': copy['deleted'] == true,
+          'data': jsonEncode(copy),
+        });
+      }
+      await api.push(items);
+      // Clear "pending" only for items not changed again while sending.
+      final current = {
+        for (final (k, j) in book.pendingItems()) k: j['updated'],
+      };
+      for (final (key, json) in chunk) {
+        if (current[key] == json['updated']) book.pending.remove(key);
+      }
+      await book.saveSynced();
+    }
+    book.lastSyncAt = DateTime.now().millisecondsSinceEpoch;
+    await book.saveSynced();
+    return (received, todo.length);
+  }
+}

@@ -4,8 +4,10 @@ import '../logic/cash_summary.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import '../cloud/cash_cloud.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
+import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
 import 'import_screen.dart';
 
@@ -28,7 +30,15 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
   @override
   void initState() {
     super.initState();
-    CashBook.open().then((b) => setState(() => _book = b));
+    CashBook.open().then((b) {
+      if (!mounted) return;
+      setState(() => _book = b);
+      // Sync on open, and a few seconds after every change.
+      CashCloud.instance.attach(b);
+      CashCloud.instance.syncNow(b).then((_) {
+        if (mounted) setState(() {});
+      });
+    });
   }
 
   /// Opens another screen, then redraws (data may have changed there).
@@ -58,8 +68,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             onPressed: () => _go(const CategoriesScreen()),
           ),
           PopupMenuButton<String>(
-            onSelected: (_) => _go(const ImportScreen()),
+            onSelected: (v) =>
+                _go(v == 'cloud' ? const CloudScreen() : const ImportScreen()),
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'cloud', child: Text('Awan & Sync')),
               PopupMenuItem(
                 value: 'import',
                 child: Text('Import dari Money Manager'),

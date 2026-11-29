@@ -19,18 +19,49 @@ class CashBook {
   final List<CashEntry> _entries;
   String? lastAccountId; // pre-selected account for the next entry
 
+  // ---- Cloud sync state (see cloud/cash_sync.dart) ----
+  /// Items changed on this phone and not yet sent, as "kind:id".
+  final Set<String> pending;
+
+  /// Last change number received from the cloud.
+  int syncSeq;
+
+  /// When the last sync finished (ms), 0 = never.
+  int lastSyncAt;
+
+  /// Called after every local change (used to start a sync soon).
+  void Function()? onLocalChange;
+
   CashBook._(
     this._file,
     this._accounts,
     this._categories,
     this._entries,
-    this.lastAccountId,
-  );
+    this.lastAccountId, {
+    Set<String>? pending,
+    this.syncSeq = 0,
+    this.lastSyncAt = 0,
+  }) : pending = pending ?? {};
 
   /// Empty book with the default accounts and categories (used for tests
   /// and on first launch).
-  factory CashBook.fresh({File? file}) =>
-      CashBook._(file, defaultAccounts(), defaultCategories(), [], null);
+  factory CashBook.fresh({File? file}) {
+    final book = CashBook._(
+      file,
+      defaultAccounts(),
+      defaultCategories(),
+      [],
+      null,
+    );
+    // The starting accounts/categories also go to the cloud.
+    for (final a in book._accounts) {
+      book.pending.add('account:${a.id}');
+    }
+    for (final c in book._categories) {
+      book.pending.add('category:${c.id}');
+    }
+    return book;
+  }
 
   static CashBook? _shared;
 
@@ -58,12 +89,18 @@ class CashBook {
       list('categories').map(CashCategory.fromJson).toList(),
       list('entries').map(CashEntry.fromJson).toList(),
       j['lastAccount'] as String?,
+      pending: ((j['pending'] as List?) ?? const []).cast<String>().toSet(),
+      syncSeq: (j['syncSeq'] as int?) ?? 0,
+      lastSyncAt: (j['lastSyncAt'] as int?) ?? 0,
     );
   }
 
   Map<String, dynamic> toJson() => {
     'version': 1,
     'lastAccount': lastAccountId,
+    'pending': pending.toList(),
+    'syncSeq': syncSeq,
+    'lastSyncAt': lastSyncAt,
     'accounts': [for (final a in _accounts) a.toJson()],
     'categories': [for (final c in _categories) c.toJson()],
     'entries': [for (final e in _entries) e.toJson()],
@@ -71,6 +108,15 @@ class CashBook {
 
   /// Writes to a temp file first, then swaps it in, so a crash while
   /// saving never leaves a half-written file.
+  /// Saves without telling the sync (used by the sync itself).
+  Future<void> saveSynced() => _save();
+
+  Future<void> _changed(String key) async {
+    pending.add(key);
+    await _save();
+    onLocalChange?.call();
+  }
+
   Future<void> _save() async {
     final file = _file;
     if (file == null) return;
@@ -112,19 +158,19 @@ class CashBook {
   Future<void> putEntry(CashEntry e) async {
     _replace(_entries, e, (x) => x.id);
     lastAccountId = e.accountId;
-    await _save();
+    await _changed('entry:${e.id}');
   }
 
   Future<void> deleteEntry(CashEntry e) => putEntry(e.markDeleted());
 
   Future<void> putAccount(CashAccount a) async {
     _replace(_accounts, a, (x) => x.id);
-    await _save();
+    await _changed('account:${a.id}');
   }
 
   Future<void> putCategory(CashCategory c) async {
     _replace(_categories, c, (x) => x.id);
-    await _save();
+    await _changed('category:${c.id}');
   }
 
   /// Adds imported data in one go (one save). Items with the same id are
@@ -167,7 +213,66 @@ class CashBook {
         }
       }
     }
+    // Everything imported (and anything marked deleted) goes to the cloud.
+    pending
+      ..addAll([for (final a in _accounts) 'account:${a.id}'])
+      ..addAll([for (final c in _categories) 'category:${c.id}'])
+      ..addAll([for (final e in entries) 'entry:${e.id}']);
     await _save();
+    onLocalChange?.call();
+  }
+
+  // ---- Sync helpers ----
+
+  /// Every pending item as (key, JSON). Deleted items are included
+  /// (with "deleted": true) so the cloud learns about the delete.
+  List<(String, Map<String, dynamic>)> pendingItems() {
+    final byKey = <String, Map<String, dynamic>>{
+      for (final a in _accounts) 'account:${a.id}': a.toJson(),
+      for (final c in _categories) 'category:${c.id}': c.toJson(),
+      for (final e in _entries) 'entry:${e.id}': e.toJson(),
+    };
+    return [
+      for (final k in pending)
+        if (byKey[k] case final json?) (k, json),
+    ];
+  }
+
+  /// Takes items from the cloud where they are newer than ours.
+  /// Each item is (kind, JSON). Does not save and does not mark pending.
+  void applyRemote(List<(String, Map<String, dynamic>)> items) {
+    final entryIndex = {
+      for (var i = 0; i < _entries.length; i++) _entries[i].id: i,
+    };
+    for (final (kind, json) in items) {
+      final updated = (json['updated'] as int?) ?? 0;
+      switch (kind) {
+        case 'account':
+          final a = CashAccount.fromJson(json);
+          final old = accountById(a.id);
+          if (old == null || updated > old.updatedAt) {
+            _replace(_accounts, a, (x) => x.id);
+            pending.remove('account:${a.id}');
+          }
+        case 'category':
+          final c = CashCategory.fromJson(json);
+          final old = categoryById(c.id);
+          if (old == null || updated > old.updatedAt) {
+            _replace(_categories, c, (x) => x.id);
+            pending.remove('category:${c.id}');
+          }
+        case 'entry':
+          final e = CashEntry.fromJson(json);
+          final i = entryIndex[e.id];
+          if (i == null) {
+            entryIndex[e.id] = _entries.length;
+            _entries.add(e);
+          } else if (updated > _entries[i].updatedAt) {
+            _entries[i] = e;
+            pending.remove('entry:${e.id}');
+          }
+      }
+    }
   }
 
   static void _replace<T>(List<T> list, T item, String Function(T) id) {
