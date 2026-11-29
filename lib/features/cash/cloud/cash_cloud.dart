@@ -143,6 +143,33 @@ class CashCloud {
     return null;
   }
 
+  /// New notes password, set from a device that already has the notes key
+  /// (the old password is not needed). Makes a new salt and key, saves them
+  /// in the cloud, and marks every entry with a note or description to be
+  /// sent again, re-encrypted. Returns an error text, or null when OK.
+  Future<String?> changeNotesPassword(String password, CashBook book) async {
+    if (_cipher == null) {
+      return tr('Set the password first', 'Tetapkan kata laluan dulu');
+    }
+    if (password.length < 8) {
+      return tr('At least 8 characters', 'Sekurang-kurangnya 8 aksara');
+    }
+    final salt = NoteCipher.newSalt();
+    final cipher = await NoteCipher.fromPassword(password, salt);
+    // Mark first, then switch keys: if the app stops halfway, the next sync
+    // still sends everything with whichever key is saved.
+    book.markTextForResend();
+    await api.putMeta('notesSalt', base64Encode(salt));
+    await api.putMeta('notesCheck', await cipher.makeCheck());
+    _cipher = cipher;
+    await _storage.write(
+      key: _kKey,
+      value: base64Encode(await cipher.keyBytes()),
+    );
+    await book.saveSynced();
+    return null;
+  }
+
   /// Start syncing a few seconds after the last change (so ten quick
   /// edits make one sync, not ten).
   void syncSoon(CashBook book) {

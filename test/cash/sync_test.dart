@@ -132,4 +132,33 @@ void main() {
     await CashSync(a, cloud, cipher).run();
     expect(a.entries.single.amountSen, 100);
   });
+
+  test('new notes password: notes are re-sent with the new key', () async {
+    final cloud = FakeCloud();
+    final phone = CashBook.fresh();
+    await phone.putEntry(
+      CashEntry(
+        type: EntryType.expense,
+        amountSen: 500,
+        accountId: phone.accounts.first.id,
+        categoryId: phone.categories(income: false).first.id,
+        note: 'kopi',
+        time: DateTime(2026, 11, 29),
+      ),
+    );
+    await CashSync(phone, cloud, cipher).run();
+
+    final newCipher = await NoteCipher.fromPassword(
+      'baru12345',
+      List.filled(16, 2),
+      rounds: 1000,
+    );
+    phone.markTextForResend();
+    await CashSync(phone, cloud, newCipher).run();
+
+    final row = cloud.rows.values.firstWhere((r) => r['kind'] == 'entry');
+    final note = jsonDecode(row['data'] as String)['note'] as String;
+    expect(await newCipher.decrypt(note), 'kopi');
+    expect(() => cipher.decrypt(note), throwsA(anything));
+  });
 }

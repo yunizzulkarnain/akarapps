@@ -238,6 +238,16 @@ class CashBook {
 
   // ---- Sync helpers ----
 
+  /// After a notes password change: every entry with text is sent again,
+  /// encrypted with the new key.
+  void markTextForResend() {
+    for (final e in _entries) {
+      if (e.note.isNotEmpty || e.description.isNotEmpty) {
+        pending.add('entry:${e.id}');
+      }
+    }
+  }
+
   /// Every pending item as (key, JSON). Deleted items are included
   /// (with "deleted": true) so the cloud learns about the delete.
   List<(String, Map<String, dynamic>)> pendingItems() {

@@ -33,10 +33,17 @@ class CashSync {
       final decoded = <(String, Map<String, dynamic>)>[];
       for (final it in items) {
         final json = jsonDecode(it['data'] as String) as Map<String, dynamic>;
-        for (final f in secretFields) {
-          if (json[f] is String) {
-            json[f] = await cipher.decrypt(json[f] as String);
+        try {
+          for (final f in secretFields) {
+            if (json[f] is String) {
+              json[f] = await cipher.decrypt(json[f] as String);
+            }
           }
+        } catch (_) {
+          // Encrypted with an older notes password (e.g. this phone's own
+          // upload from before a password change). Skip it: the newer copy
+          // is on its way up, re-encrypted with the current key.
+          continue;
         }
         decoded.add((it['kind'] as String, json));
       }

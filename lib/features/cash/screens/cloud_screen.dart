@@ -60,6 +60,73 @@ class _CloudScreenState extends State<CloudScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Change the notes password. Only offered where the notes key is already
+  /// here (so the old password is not needed): a new password, typed twice.
+  Future<void> _changePassword() async {
+    final a = TextEditingController(), b = TextEditingController();
+    final pw = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Change notes password', 'Tukar kata laluan nota')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr(
+                'Your notes are re-encrypted with the new password and sent '
+                    'again. Other devices and the web will then need the new '
+                    'password.',
+                'Nota anda disulitkan semula dengan kata laluan baru dan '
+                    'dihantar semula. Peranti lain dan web akan perlukan kata '
+                    'laluan baru.',
+              ),
+            ),
+            TextField(
+              controller: a,
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: tr('New password', 'Kata laluan baru'),
+              ),
+            ),
+            TextField(
+              controller: b,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: tr('Type it again', 'Taip sekali lagi'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(tr('Cancel', 'Batal')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, a.text),
+            child: Text(tr('Change', 'Tukar')),
+          ),
+        ],
+      ),
+    );
+    if (pw == null) return;
+    if (pw != b.text) {
+      setState(
+        () => _error = tr(
+          'The two passwords differ',
+          'Dua kata laluan tidak sama',
+        ),
+      );
+      return;
+    }
+    await _run(() async {
+      final err = await cloud.changeNotesPassword(pw, _book!);
+      if (err != null) throw err;
+      await cloud.syncNow(_book!);
+    });
+  }
+
   Future<void> _askPassword() async {
     final ctrl = TextEditingController();
     final pw = await showDialog<String>(
@@ -104,7 +171,9 @@ class _CloudScreenState extends State<CloudScreen> {
     if (pw == null) return;
     await _run(() async {
       final err = await cloud.setNotesPassword(pw);
-      if (err != null) throw err;
+      if (err != null) {
+        throw '$err. ${tr('Forgot it? Change it on your phone: Cloud & Sync > Notes password > Change.', 'Lupa? Tukar di telefon: Awan & Sync > Kata laluan nota > Tukar.')}';
+      }
       await cloud.syncNow(_book!);
     });
   }
@@ -164,7 +233,11 @@ class _CloudScreenState extends State<CloudScreen> {
                   ),
                   trailing: cloud.loggedIn
                       ? TextButton(
-                          onPressed: _busy ? null : _askPassword,
+                          onPressed: _busy
+                              ? null
+                              : cloud.hasNotesKey
+                              ? _changePassword
+                              : _askPassword,
                           child: Text(
                             cloud.hasNotesKey
                                 ? tr('Change', 'Tukar')
