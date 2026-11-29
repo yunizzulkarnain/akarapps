@@ -6,6 +6,7 @@ import 'package:akarapps/features/cash/logic/money.dart';
 import 'package:akarapps/features/cash/models/cash_models.dart';
 import 'package:akarapps/features/cash/services/cash_book.dart';
 import 'package:akarapps/features/cash/services/cash_widget_sync.dart';
+import 'package:akarapps/features/cash/services/money_manager_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CashEntry spend(int sen, DateTime t, {String cat = 'c1', String acc = 'a1'}) =>
@@ -103,10 +104,11 @@ void main() {
         spend(1, now, cat: 'minyak'),
         spend(1, DateTime(2026, 9, 1), cat: 'old'), // older than 30 days
       ];
-      expect(
-        topCategoryIds(list, now, fallback: ['runcit', 'makan']),
-        ['minyak', 'makan', 'runcit'],
-      );
+      expect(topCategoryIds(list, now, fallback: ['runcit', 'makan']), [
+        'minyak',
+        'makan',
+        'runcit',
+      ]);
     });
   });
 
@@ -154,5 +156,82 @@ void main() {
     expect((w['quick'] as List).first['id'], makan.id);
     expect((w['quick'] as List).length, 3);
     await dir.delete(recursive: true);
+  });
+  group('Money Manager import', () {
+    const h = [
+      'Date',
+      'Account',
+      'Category',
+      'Subcategory',
+      'Note',
+      'MYR',
+      'Income/Expense',
+      'Tag',
+      'Description',
+      'Amount',
+      'Currency',
+      'Account',
+    ];
+    final t = DateTime(2026, 11, 28, 13, 12);
+    List<Object?> row(
+      String acc,
+      String cat,
+      String sub,
+      double rm,
+      String type, {
+      String note = '',
+      String desc = '',
+    }) => [t, acc, cat, sub, note, rm, type, '', desc, '$rm', 'MYR', rm];
+
+    test('expenses, income, transfers and duplicate rows', () {
+      final coffee = row('MBB', 'Makan', 'Kudap', 5, 'Expense');
+      final r = MoneyManagerImport.parse([
+        h,
+        row(
+          'CIMBSA',
+          'Makan',
+          'Sarapan',
+          41.5,
+          'Expense',
+          note: 'nasi',
+          desc: 'kedai',
+        ),
+        coffee,
+        coffee, // same row twice: both kept
+        row('CIMBSA', 'Salary', '', 5169.1, 'Income'),
+        row('CIMBSA', 'Cash', '', 100, 'Transfer-Out'),
+        ['bad row'],
+      ]);
+      expect(r.entries.length, 5);
+      expect(r.skipped, 1);
+      expect(r.entries.map((e) => e.id).toSet().length, 5);
+      final names = {for (final a in r.accounts) a.id: a};
+      final cimb = r.accounts.firstWhere((a) => a.name == 'CIMBSA');
+      final cash = r.accounts.firstWhere((a) => a.name == 'Cash');
+      expect(cash.group, 'Tunai');
+      expect(balanceOf(cimb, r.entries), 516910 - 4150 - 10000);
+      expect(balanceOf(cash, r.entries), 10000);
+      final makan = r.categories.firstWhere((c) => c.name == 'Makan');
+      expect(makan.subs, containsAll(['Sarapan', 'Kudap']));
+      expect(makan.emoji, '🍛');
+      expect(r.entries.first.note, 'nasi — kedai');
+      expect(names.length, 3);
+
+      // Importing the same rows again gives the same ids (no doubles).
+      final again = MoneyManagerImport.parse([h, coffee, coffee]);
+      expect(
+        again.entries.map((e) => e.id).toSet(),
+        r.entries.skip(1).take(2).map((e) => e.id).toSet(),
+      );
+    });
+
+    test('missing column is a clear error', () {
+      expect(
+        () => MoneyManagerImport.parse([
+          ['Date', 'Account'],
+        ]),
+        throwsFormatException,
+      );
+    });
   });
 }

@@ -11,10 +11,7 @@ enum EntryType { expense, income, transfer }
 /// A random id like "3f9a1c0b7d2e4a51". Safe to make offline, on any device.
 String newCashId() {
   final r = Random.secure();
-  return List.generate(
-    16,
-    (_) => r.nextInt(16).toRadixString(16),
-  ).join();
+  return List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
 }
 
 int _now() => DateTime.now().millisecondsSinceEpoch;

@@ -7,6 +7,7 @@ import '../services/cash_book.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'entry_edit_screen.dart';
+import 'import_screen.dart';
 
 const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
 const expenseColor = Color(0xFFE5534B); // red
@@ -55,6 +56,15 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             tooltip: 'Kategori',
             icon: const Icon(Icons.category_outlined),
             onPressed: () => _go(const CategoriesScreen()),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (_) => _go(const ImportScreen()),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'import',
+                child: Text('Import dari Money Manager'),
+              ),
+            ],
           ),
         ],
       ),
@@ -120,9 +130,8 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
         Text(label),
         Text(
           formatRm(sen, withSymbol: false),
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(color: color),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(color: color),
         ),
       ],
     ),

@@ -42,6 +42,9 @@ dependencies:
   geolocator: ^14.1.2
   geocoding: ^5.0.1
   path_provider: ^2.1.6
+  excel: ^4.0.6
+  file_picker: ^13.4.1
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:

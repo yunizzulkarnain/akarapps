@@ -31,8 +31,18 @@ int? parseRm(String text) {
 }
 
 const _malayMonths = [
-  'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis',
+  'Jan',
+  'Feb',
+  'Mac',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Ogo',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Dis',
 ];
 const _malayDays = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'];
 

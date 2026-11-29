@@ -127,6 +127,49 @@ class CashBook {
     await _save();
   }
 
+  /// Adds imported data in one go (one save). Items with the same id are
+  /// replaced. On a book with no entries yet, the starting accounts and
+  /// categories that the import did not use are removed.
+  Future<void> importAll({
+    required List<CashAccount> accounts,
+    required List<CashCategory> categories,
+    required List<CashEntry> entries,
+  }) async {
+    final wasEmpty = this.entries.isEmpty;
+    for (final a in accounts) {
+      _replace(_accounts, a, (x) => x.id);
+    }
+    for (final c in categories) {
+      _replace(_categories, c, (x) => x.id);
+    }
+    final byId = {for (var i = 0; i < _entries.length; i++) _entries[i].id: i};
+    for (final e in entries) {
+      final i = byId[e.id];
+      if (i == null) {
+        _entries.add(e);
+      } else {
+        _entries[i] = e;
+      }
+    }
+    if (wasEmpty) {
+      final usedAcc = {
+        for (final e in _entries) ...[e.accountId, ?e.toAccountId],
+      };
+      final usedCat = {for (final e in _entries) e.categoryId};
+      for (var i = 0; i < _accounts.length; i++) {
+        if (!usedAcc.contains(_accounts[i].id)) {
+          _accounts[i] = _accounts[i].copyWith(deleted: true);
+        }
+      }
+      for (var i = 0; i < _categories.length; i++) {
+        if (!usedCat.contains(_categories[i].id)) {
+          _categories[i] = _categories[i].copyWith(deleted: true);
+        }
+      }
+    }
+    await _save();
+  }
+
   static void _replace<T>(List<T> list, T item, String Function(T) id) {
     final i = list.indexWhere((x) => id(x) == id(item));
     if (i >= 0) {

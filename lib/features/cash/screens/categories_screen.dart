@@ -113,10 +113,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             tooltip: 'Kategori baru',
             onPressed: book == null
                 ? null
-                : () => _edit(
-                    null,
-                    DefaultTabController.of(context).index == 1,
-                  ),
+                : () =>
+                      _edit(null, DefaultTabController.of(context).index == 1),
             child: const Icon(Icons.add),
           ),
           body: book == null

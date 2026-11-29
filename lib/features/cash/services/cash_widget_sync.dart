@@ -40,7 +40,8 @@ class CashWidgetSync {
       'date': '${now.year}-${two(now.month)}-${two(now.day)}',
       'month': '${now.year}-${two(now.month)}',
       'todayText': formatRm(totalsOf(onDay(all, now)).expenseSen),
-      'monthText': 'Bulan ini ${formatRm(totalsOf(inMonth(all, now)).expenseSen)}',
+      'monthText':
+          'Bulan ini ${formatRm(totalsOf(inMonth(all, now)).expenseSen)}',
       'quick': [
         for (final id in quick)
           if (book.categoryById(id) case final c?)

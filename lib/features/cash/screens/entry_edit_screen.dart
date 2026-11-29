@@ -41,8 +41,10 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           _toAccountId = e.toAccountId;
           _categoryId = e.categoryId;
           _sub = e.sub;
-          _amount.text = formatRm(e.amountSen, withSymbol: false)
-              .replaceAll(',', '');
+          _amount.text = formatRm(
+            e.amountSen,
+            withSymbol: false,
+          ).replaceAll(',', '');
           _note.text = e.note;
         } else {
           final accounts = book.accounts;
@@ -66,9 +68,8 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     super.dispose();
   }
 
-  void _snack(String text) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(text)));
+  void _snack(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _save() async {
     final book = _book!;
@@ -308,7 +309,10 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
         ),
         items: [
           for (final a in accounts)
-            DropdownMenuItem(value: a.id, child: Text('${a.name}  ·  ${a.group}')),
+            DropdownMenuItem(
+              value: a.id,
+              child: Text('${a.name}  ·  ${a.group}'),
+            ),
         ],
         onChanged: onChanged,
       ),

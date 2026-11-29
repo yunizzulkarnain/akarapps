@@ -27,8 +27,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final name = TextEditingController(text: a?.name ?? '');
     final group = TextEditingController(text: a?.group ?? 'Bank');
     final opening = TextEditingController(
-      text: a == null ? '' : formatRm(a.openingSen, withSymbol: false)
-          .replaceAll(',', ''),
+      text: a == null
+          ? ''
+          : formatRm(a.openingSen, withSymbol: false).replaceAll(',', ''),
     );
     final result = await showDialog<String>(
       context: context,
