@@ -9,7 +9,8 @@ import 'family_tree.dart';
 ///
 /// person: name, sex ('m'/'f'/''), birth, birthPlace, death, deathPlace,
 ///         deceased (bool), father, mother (person ids), notes, photo (URL),
-///         race, ethnic (suku / keturunan), religion
+///         race, ethnic (suku / keturunan), religion,
+///         occupation
 /// couple: a, b (person ids), married, divorced (bool)
 ///
 /// Dates are text: "1982-10-23", "1982-10", "1982", with "~" in front for
@@ -125,7 +126,8 @@ FamilyTree buildTree(Iterable<Rec> records) {
       ..photo = r.str('photo')
       ..race = r.str('race')
       ..ethnic = r.str('ethnic')
-      ..religion = r.str('religion');
+      ..religion = r.str('religion')
+      ..occupation = r.str('occupation');
     people[p.id] = p;
   }
 

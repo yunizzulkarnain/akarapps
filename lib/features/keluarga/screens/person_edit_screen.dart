@@ -86,6 +86,7 @@ class _PersonFormState extends State<_PersonForm> {
   late final _notes = TextEditingController(text: _data['notes'] as String?);
   late final _race = TextEditingController(text: _data['race'] as String?);
   late final _ethnic = TextEditingController(text: _data['ethnic'] as String?);
+  late final _job = TextEditingController(text: _data['occupation'] as String?);
   late final _religion = TextEditingController(
     text: _data['religion'] as String?,
   );
@@ -255,6 +256,7 @@ class _PersonFormState extends State<_PersonForm> {
     _data['race'] = _race.text.trim();
     _data['ethnic'] = _ethnic.text.trim();
     _data['religion'] = _religion.text.trim();
+    _data['occupation'] = _job.text.trim();
     if (_data['death'] != null) _data['deceased'] = true;
     final id = _data['id'] as String;
     await store.put('person', _data);
@@ -431,8 +433,8 @@ class _PersonFormState extends State<_PersonForm> {
                 icon: const Icon(Icons.expand_more),
                 label: Text(
                   tr(
-                    'More: place, race, religion, parents, notes',
-                    'Lagi: tempat, bangsa, agama, ibu bapa, catatan',
+                    'More: place, race, religion, job, parents, notes',
+                    'Lagi: tempat, bangsa, agama, pekerjaan, ibu bapa, catatan',
                   ),
                 ),
                 onPressed: () => setState(() => _more = true),
@@ -465,6 +467,15 @@ class _PersonFormState extends State<_PersonForm> {
               controller: _religion,
               label: tr('Religion', 'Agama'),
               options: religionOptions(store.tree),
+            ),
+            SuggestField(
+              controller: _job,
+              label: tr('Occupation', 'Pekerjaan'),
+              hint: tr(
+                'e.g. Teacher, Farmer, Retired',
+                'cth. Guru, Petani, Pesara',
+              ),
+              options: occupationOptions(store.tree),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -586,6 +597,58 @@ List<String> raceOptions(FamilyTree tree) => _merge(
           'Other',
         ],
   tree.people.values.map((p) => p.race),
+);
+
+/// Occupation choices: common ones plus any already used in the tree.
+List<String> occupationOptions(FamilyTree tree) => _merge(
+  Lang.isMalay
+      ? [
+          'Guru',
+          'Pensyarah',
+          'Doktor',
+          'Jururawat',
+          'Jurutera',
+          'Akauntan',
+          'Peguam',
+          'Kakitangan kerajaan',
+          'Askar',
+          'Polis',
+          'Peniaga',
+          'Usahawan',
+          'Petani',
+          'Nelayan',
+          'Penoreh getah',
+          'Pemandu',
+          'Kerani',
+          'Imam',
+          'Suri rumah',
+          'Pesara',
+          'Pelajar',
+        ]
+      : [
+          'Teacher',
+          'Lecturer',
+          'Doctor',
+          'Nurse',
+          'Engineer',
+          'Accountant',
+          'Lawyer',
+          'Civil servant',
+          'Soldier',
+          'Police officer',
+          'Trader',
+          'Business owner',
+          'Farmer',
+          'Fisherman',
+          'Rubber tapper',
+          'Driver',
+          'Clerk',
+          'Imam',
+          'Homemaker',
+          'Retired',
+          'Student',
+        ],
+  tree.people.values.map((p) => p.occupation),
 );
 
 /// Religion choices, plus any already used in the tree.

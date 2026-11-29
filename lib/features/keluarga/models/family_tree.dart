@@ -58,6 +58,7 @@ class Person {
   String? race; // e.g. Melayu
   String? ethnic; // suku / keturunan, e.g. Minangkabau
   String? religion; // agama, e.g. Islam
+  String? occupation; // pekerjaan, e.g. Guru
 
   final List<String> parentFamilies = []; // families where a child
   final List<String> ownFamilies = []; // families where a parent/spouse

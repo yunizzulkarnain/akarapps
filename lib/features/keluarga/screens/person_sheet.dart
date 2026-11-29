@@ -150,6 +150,13 @@ class _PersonSheetState extends State<_PersonSheet> {
               ),
               subtitle: Text(tr('$age years', '$age tahun')),
             ),
+          if (p.occupation != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.work_outline),
+              title: Text(tr('Occupation', 'Pekerjaan')),
+              subtitle: Text(p.occupation!),
+            ),
           if (p.religion != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
