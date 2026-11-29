@@ -176,6 +176,7 @@ void main() {
         'name': 'B',
         'race': 'Melayu',
         'ethnic': 'Jawa',
+        'religion': 'Islam',
       }),
       Rec('person', {'id': 'c', 'name': 'C'}),
     ]);
@@ -183,6 +184,7 @@ void main() {
     expect(t.person('a')!.ethnic, 'Minangkabau');
     expect(s.races, [(label: 'Melayu', count: 2)]);
     expect(s.ethnics.length, 2);
+    expect(s.religions, [(label: 'Islam', count: 1)]);
   });
 
   test('stats', () {

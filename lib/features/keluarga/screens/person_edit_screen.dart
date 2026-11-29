@@ -86,6 +86,9 @@ class _PersonFormState extends State<_PersonForm> {
   late final _notes = TextEditingController(text: _data['notes'] as String?);
   late final _race = TextEditingController(text: _data['race'] as String?);
   late final _ethnic = TextEditingController(text: _data['ethnic'] as String?);
+  late final _religion = TextEditingController(
+    text: _data['religion'] as String?,
+  );
   bool _more = false; // show the optional fields
 
   /// Gender is fixed when adding a father, mother, or the spouse of
@@ -120,6 +123,7 @@ class _PersonFormState extends State<_PersonForm> {
       final from = store.rec('person', r.id);
       _data['race'] = from?.str('race');
       _data['ethnic'] = from?.str('ethnic');
+      _data['religion'] = from?.str('religion');
     }
     switch (widget.addAs) {
       case AddAs.father:
@@ -250,6 +254,7 @@ class _PersonFormState extends State<_PersonForm> {
     _data['notes'] = _notes.text.trim();
     _data['race'] = _race.text.trim();
     _data['ethnic'] = _ethnic.text.trim();
+    _data['religion'] = _religion.text.trim();
     if (_data['death'] != null) _data['deceased'] = true;
     final id = _data['id'] as String;
     await store.put('person', _data);
@@ -426,8 +431,8 @@ class _PersonFormState extends State<_PersonForm> {
                 icon: const Icon(Icons.expand_more),
                 label: Text(
                   tr(
-                    'More: place, race, passed away, parents, notes',
-                    'Lagi: tempat, bangsa, meninggal, ibu bapa, catatan',
+                    'More: place, race, religion, parents, notes',
+                    'Lagi: tempat, bangsa, agama, ibu bapa, catatan',
                   ),
                 ),
                 onPressed: () => setState(() => _more = true),
@@ -455,6 +460,11 @@ class _PersonFormState extends State<_PersonForm> {
                 'cth. Minangkabau, Jawa, Bugis, Hakka',
               ),
               options: ethnicOptions(store.tree),
+            ),
+            SuggestField(
+              controller: _religion,
+              label: tr('Religion', 'Agama'),
+              options: religionOptions(store.tree),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -576,6 +586,32 @@ List<String> raceOptions(FamilyTree tree) => _merge(
           'Other',
         ],
   tree.people.values.map((p) => p.race),
+);
+
+/// Religion choices, plus any already used in the tree.
+List<String> religionOptions(FamilyTree tree) => _merge(
+  Lang.isMalay
+      ? [
+          'Islam',
+          'Buddha',
+          'Kristian',
+          'Hindu',
+          'Sikh',
+          'Tao',
+          'Konfusianisme',
+          'Lain-lain',
+        ]
+      : [
+          'Islam',
+          'Buddhism',
+          'Christianity',
+          'Hinduism',
+          'Sikhism',
+          'Taoism',
+          'Confucianism',
+          'Other',
+        ],
+  tree.people.values.map((p) => p.religion),
 );
 
 /// Ethnic group (suku / keturunan) choices, plus any used in the tree.
