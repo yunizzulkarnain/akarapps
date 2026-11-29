@@ -37,8 +37,10 @@ class _AkarAppsState extends State<AkarApps> {
 
   void _openFromWidget(Uri? uri) {
     final module = moduleById(uri?.host);
-    if (module == null) return;
-    _nav.currentState?.push(MaterialPageRoute(builder: module.builder));
+    if (uri == null || module == null) return;
+    _nav.currentState?.push(
+      MaterialPageRoute(builder: (c) => module.screenFor(c, uri)),
+    );
   }
 
   @override

@@ -29,3 +29,15 @@ int? parseRm(String text) {
   final sen = ringgit * 100 + cents;
   return sen > 0 ? sen : null;
 }
+
+const _malayMonths = [
+  'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis',
+];
+const _malayDays = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'];
+
+/// DateTime(2026, 11) -> "Nov 2026".
+String monthLabel(DateTime d) => '${_malayMonths[d.month - 1]} ${d.year}';
+
+/// DateTime(2026, 11, 29) -> "Ahd" (short Malay day name).
+String dayShort(DateTime d) => _malayDays[d.weekday - 1];

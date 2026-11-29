@@ -3,13 +3,9 @@ package com.akarapps.hub
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.net.Uri
-import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
-import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -32,7 +28,7 @@ import java.util.Locale
  *               "fajr": "05:48", "syuruk": "06:55", "dhuhr": "13:00", "asr": "16:20",
  *               "maghrib": "18:58", "isha": "20:09" }, ... ] }
  */
-class SolatWidgetProvider : HomeWidgetProvider() {
+class SolatWidgetProvider : AkarWidgetProvider() {
 
     // JSON keys in prayer order, with the names shown in the widget.
     private val keys = listOf("fajr", "dhuhr", "asr", "maghrib", "isha")
@@ -40,32 +36,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
     private val timeIds = listOf(R.id.time_0, R.id.time_1, R.id.time_2, R.id.time_3, R.id.time_4)
     private val cellIds = listOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
 
-    // Called on each update (app push, scheduled time, every 30 min).
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
-        widgetData: SharedPreferences,
-    ) {
-        for (id in appWidgetIds) {
-            appWidgetManager.updateAppWidget(id, buildViews(context, appWidgetManager, id, widgetData))
-        }
-    }
-
-    // Called when the user resizes the widget: redraw so small/large layout is right.
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: Bundle,
-    ) {
-        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        // Same storage file the home_widget plugin writes to.
-        val data = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
-        appWidgetManager.updateAppWidget(appWidgetId, buildViews(context, appWidgetManager, appWidgetId, data))
-    }
-
-    private fun buildViews(
+    override fun buildViews(
         context: Context,
         manager: AppWidgetManager,
         widgetId: Int,
@@ -82,14 +53,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
         )
 
         // Tapping anywhere opens AkarApps straight on the Solat module.
-        views.setOnClickPendingIntent(
-            R.id.widget_root,
-            HomeWidgetLaunchIntent.getActivity(
-                context,
-                MainActivity::class.java,
-                Uri.parse("akarapps://solat"),
-            ),
-        )
+        openOnTap(context, views, R.id.widget_root, "akarapps://solat")
 
         try {
             val json = JSONObject(data.getString("solat_json", null) ?: return noData(views, compact))

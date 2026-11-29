@@ -1,0 +1,189 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../logic/cash_summary.dart';
+import '../logic/money.dart';
+import '../models/cash_models.dart';
+import '../services/cash_book.dart';
+import 'accounts_screen.dart';
+import 'categories_screen.dart';
+import 'entry_edit_screen.dart';
+
+const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
+const expenseColor = Color(0xFFE5534B); // red
+
+/// AkarCash main screen: one month of entries grouped by day,
+/// with income / spending / net totals on top.
+class CashHomeScreen extends StatefulWidget {
+  const CashHomeScreen({super.key});
+
+  @override
+  State<CashHomeScreen> createState() => _CashHomeScreenState();
+}
+
+class _CashHomeScreenState extends State<CashHomeScreen> {
+  CashBook? _book;
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  @override
+  void initState() {
+    super.initState();
+    CashBook.open().then((b) => setState(() => _book = b));
+  }
+
+  /// Opens another screen, then redraws (data may have changed there).
+  Future<void> _go(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) setState(() {});
+  }
+
+  void _shiftMonth(int by) =>
+      setState(() => _month = DateTime(_month.year, _month.month + by));
+
+  @override
+  Widget build(BuildContext context) {
+    final book = _book;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('AkarCash'),
+        actions: [
+          IconButton(
+            tooltip: 'Akaun',
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            onPressed: () => _go(const AccountsScreen()),
+          ),
+          IconButton(
+            tooltip: 'Kategori',
+            icon: const Icon(Icons.category_outlined),
+            onPressed: () => _go(const CategoriesScreen()),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Tambah',
+        onPressed: book == null ? null : () => _go(const EntryEditScreen()),
+        child: const Icon(Icons.add),
+      ),
+      body: book == null
+          ? const Center(child: CircularProgressIndicator())
+          : _body(book),
+    );
+  }
+
+  Widget _body(CashBook book) {
+    final monthEntries = inMonth(book.entries, _month).toList();
+    final totals = totalsOf(monthEntries);
+    final days = groupByDay(monthEntries);
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => _shiftMonth(-1),
+            ),
+            Text(
+              monthLabel(_month),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => _shiftMonth(1),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            _total('Masuk', totals.incomeSen, incomeColor),
+            _total('Keluar', totals.expenseSen, expenseColor),
+            _total('Baki', totals.netSen, null),
+          ],
+        ),
+        const Divider(height: 16),
+        Expanded(
+          child: days.isEmpty
+              ? const Center(child: Text('Tiada rekod bulan ini'))
+              : ListView(
+                  padding: const EdgeInsets.only(bottom: 88),
+                  children: [
+                    for (final d in days) ..._day(book, d.key, d.value),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _total(String label, int sen, Color? color) => Expanded(
+    child: Column(
+      children: [
+        Text(label),
+        Text(
+          formatRm(sen, withSymbol: false),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: color),
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> _day(CashBook book, DateTime day, List<CashEntry> list) {
+    final t = totalsOf(list);
+    final theme = Theme.of(context);
+    return [
+      Container(
+        color: theme.colorScheme.surfaceContainerHighest,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            Text('${day.day}', style: theme.textTheme.titleLarge),
+            const SizedBox(width: 8),
+            Text('${dayShort(day)}  ${day.month}.${day.year}'),
+            const Spacer(),
+            Text(
+              formatRm(t.incomeSen),
+              style: const TextStyle(color: incomeColor),
+            ),
+            const SizedBox(width: 16),
+            Text(
+              formatRm(t.expenseSen),
+              style: const TextStyle(color: expenseColor),
+            ),
+          ],
+        ),
+      ),
+      for (final e in list) _entryTile(book, e),
+    ];
+  }
+
+  Widget _entryTile(CashBook book, CashEntry e) {
+    final account = book.accountById(e.accountId)?.name ?? '?';
+    final String title;
+    final String where;
+    if (e.isTransfer) {
+      title = '🔁 Pindah';
+      where = '$account → ${book.accountById(e.toAccountId)?.name ?? '?'}';
+    } else {
+      final c = book.categoryById(e.categoryId);
+      title = '${c?.emoji ?? '💸'} ${c?.name ?? '?'}';
+      where = account;
+    }
+    final color = e.isIncome
+        ? incomeColor
+        : e.isExpense
+        ? expenseColor
+        : null;
+    return ListTile(
+      dense: true,
+      title: Text(e.sub.isEmpty ? title : '$title · ${e.sub}'),
+      subtitle: Text(e.note.isEmpty ? where : '${e.note}\n$where'),
+      isThreeLine: e.note.isNotEmpty,
+      trailing: Text(
+        formatRm(e.amountSen),
+        style: TextStyle(color: color, fontSize: 15),
+      ),
+      onTap: () => _go(EntryEditScreen(entry: e)),
+    );
+  }
+}

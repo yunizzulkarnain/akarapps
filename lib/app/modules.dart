@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../features/cash/screens/cash_home_screen.dart';
+import '../features/cash/screens/entry_edit_screen.dart';
 import '../features/solat/screens/today_screen.dart';
 
 /// One tool inside AkarApps, shown as a tile on the home screen.
@@ -9,7 +11,23 @@ class AppModule {
   final String subtitle;
   final IconData icon;
   final WidgetBuilder builder; // the module's first screen
-  const AppModule(this.id, this.title, this.subtitle, this.icon, this.builder);
+
+  /// Optional: the screen for a deeper widget link such as
+  /// akarapps://cash/add?cat=x. Return null to open [builder] instead.
+  final Widget? Function(Uri link)? linkBuilder;
+
+  const AppModule(
+    this.id,
+    this.title,
+    this.subtitle,
+    this.icon,
+    this.builder, {
+    this.linkBuilder,
+  });
+
+  /// The screen to open for a widget link.
+  Widget screenFor(BuildContext context, Uri link) =>
+      linkBuilder?.call(link) ?? builder(context);
 }
 
 /// All modules. To add a tool: make a folder in `lib/features/` and add a line here.
@@ -20,6 +38,17 @@ final modules = <AppModule>[
     'Waktu solat JAKIM & widget',
     Icons.access_time,
     (_) => const TodayScreen(),
+  ),
+  AppModule(
+    'cash',
+    'AkarCash',
+    'Belanja harian & akaun',
+    Icons.account_balance_wallet,
+    (_) => const CashHomeScreen(),
+    // Widget quick-add buttons: akarapps://cash/add?cat=<category id>
+    linkBuilder: (link) => link.path == '/add'
+        ? EntryEditScreen(presetCategoryId: link.queryParameters['cat'])
+        : null,
   ),
 ];
 

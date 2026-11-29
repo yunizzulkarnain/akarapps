@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AkarCash widget settings. Default 4x1, can be resized.
+  updatePeriodMillis (30 min) lets "today" reset to RM 0.00 soon after
+  midnight even if the app is not opened.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/cash_widget_description"
+    android:initialLayout="@layout/cash_widget"
+    android:previewLayout="@layout/cash_widget"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

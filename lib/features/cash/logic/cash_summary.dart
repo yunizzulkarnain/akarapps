@@ -1,6 +1,7 @@
-import '../models/cash_entry.dart';
+import '../models/cash_models.dart';
 
-/// Totals worked out from a list of entries. Pure functions, easy to test.
+/// Totals worked out from entries. Pure functions (no saving), easy to test.
+/// All lists passed in should already exclude deleted items.
 
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -8,51 +9,82 @@ bool sameDay(DateTime a, DateTime b) =>
 bool sameMonth(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month;
 
-/// Total spending (not income) on the day of [day].
-int spentOnDay(List<CashEntry> all, DateTime day) => all
-    .where((e) => !e.isIncome && sameDay(e.time, day))
-    .fold(0, (sum, e) => sum + e.amountSen);
-
-/// Total spending in the month of [month].
-int spentInMonth(List<CashEntry> all, DateTime month) => all
-    .where((e) => !e.isIncome && sameMonth(e.time, month))
-    .fold(0, (sum, e) => sum + e.amountSen);
-
-/// Total income in the month of [month].
-int incomeInMonth(List<CashEntry> all, DateTime month) => all
-    .where((e) => e.isIncome && sameMonth(e.time, month))
-    .fold(0, (sum, e) => sum + e.amountSen);
-
-/// Spending per category in a month, biggest first.
-List<MapEntry<String, int>> spendingByCategory(
-  List<CashEntry> all,
-  DateTime month,
-) {
-  final totals = <String, int>{};
-  for (final e in all) {
-    if (e.isIncome || !sameMonth(e.time, month)) continue;
-    totals[e.category] = (totals[e.category] ?? 0) + e.amountSen;
-  }
-  return totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+/// Income and spending for a group of entries. Transfers are not counted:
+/// moving money between your own accounts is not spending.
+class Totals {
+  final int incomeSen;
+  final int expenseSen;
+  const Totals(this.incomeSen, this.expenseSen);
+  int get netSen => incomeSen - expenseSen;
 }
 
-/// The [count] spending categories used most often in the last 30 days,
-/// topped up from [fallback] when there is not enough history.
-/// Used for the quick-add buttons on the widget.
-List<String> topCategories(
-  List<CashEntry> all,
+Totals totalsOf(Iterable<CashEntry> entries) {
+  var inc = 0, exp = 0;
+  for (final e in entries) {
+    if (e.isIncome) inc += e.amountSen;
+    if (e.isExpense) exp += e.amountSen;
+  }
+  return Totals(inc, exp);
+}
+
+Iterable<CashEntry> inMonth(Iterable<CashEntry> all, DateTime month) =>
+    all.where((e) => sameMonth(e.time, month));
+
+Iterable<CashEntry> onDay(Iterable<CashEntry> all, DateTime day) =>
+    all.where((e) => sameDay(e.time, day));
+
+/// Entries grouped by day, newest day first; entries inside a day newest first.
+List<MapEntry<DateTime, List<CashEntry>>> groupByDay(
+  Iterable<CashEntry> entries,
+) {
+  final map = <DateTime, List<CashEntry>>{};
+  for (final e in entries) {
+    final d = DateTime(e.time.year, e.time.month, e.time.day);
+    map.putIfAbsent(d, () => []).add(e);
+  }
+  final days = map.entries.toList()..sort((a, b) => b.key.compareTo(a.key));
+  for (final d in days) {
+    d.value.sort((a, b) => b.time.compareTo(a.time));
+  }
+  return days;
+}
+
+/// Current balance of an account: opening balance, plus income and
+/// transfers in, minus spending and transfers out.
+int balanceOf(CashAccount account, Iterable<CashEntry> all) {
+  var sen = account.openingSen;
+  for (final e in all) {
+    if (e.accountId == account.id) {
+      sen += e.isIncome ? e.amountSen : -e.amountSen;
+    }
+    if (e.isTransfer && e.toAccountId == account.id) sen += e.amountSen;
+  }
+  return sen;
+}
+
+/// The [count] spending categories used most in the last 30 days.
+/// Ties go to the category listed first. Topped up with [fallback] ids.
+List<String> topCategoryIds(
+  Iterable<CashEntry> all,
   DateTime now, {
   int count = 3,
-  List<String> fallback = const ['makan', 'minum', 'minyak'],
+  List<String> fallback = const [],
 }) {
   final since = now.subtract(const Duration(days: 30));
   final uses = <String, int>{};
   for (final e in all) {
-    if (e.isIncome || e.time.isBefore(since)) continue;
-    uses[e.category] = (uses[e.category] ?? 0) + 1;
+    if (!e.isExpense || e.categoryId == null || e.time.isBefore(since)) {
+      continue;
+    }
+    uses[e.categoryId!] = (uses[e.categoryId!] ?? 0) + 1;
   }
-  final ranked = uses.keys.toList()
-    ..sort((a, b) => uses[b]!.compareTo(uses[a]!));
+  final ranked = uses.keys.toList();
+  // Stable sort: more uses first, otherwise keep the first-seen order.
+  final pos = {for (var i = 0; i < ranked.length; i++) ranked[i]: i};
+  ranked.sort((a, b) {
+    final c = uses[b]!.compareTo(uses[a]!);
+    return c != 0 ? c : pos[a]!.compareTo(pos[b]!);
+  });
   for (final f in fallback) {
     if (!ranked.contains(f)) ranked.add(f);
   }

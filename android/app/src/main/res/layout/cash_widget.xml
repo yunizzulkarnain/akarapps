@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AkarCash widget (default 4x1). Left: today's spending + month total.
+  Right: three quick-add category buttons and a "+" button.
+  Code: kotlin/com/akarapps/hub/CashWidgetProvider.kt
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="4dp">
+
+    <!-- Totals. Tap = open AkarCash. -->
+    <LinearLayout
+        android:id="@+id/summary"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1.4"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingHorizontal="8dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Belanja hari ini"
+            android:textColor="@color/widget_text_dim"
+            android:textSize="10sp" />
+        <TextView
+            android:id="@+id/today"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="RM 0.00"
+            android:textColor="@color/widget_text"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/month"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text=""
+            android:textColor="@color/widget_text_dim"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Quick-add buttons, filled in by the code. -->
+    <LinearLayout
+        android:id="@+id/q_0"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_cell_highlight"
+        android:layout_marginHorizontal="2dp"
+        android:gravity="center"
+        android:orientation="vertical">
+        <TextView android:id="@+id/q_emoji_0" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/q_label_0" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+            android:textColor="@color/widget_text" android:textSize="10sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/q_1"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_cell_highlight"
+        android:layout_marginHorizontal="2dp"
+        android:gravity="center"
+        android:orientation="vertical">
+        <TextView android:id="@+id/q_emoji_1" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/q_label_1" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+            android:textColor="@color/widget_text" android:textSize="10sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/q_2"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_cell_highlight"
+        android:layout_marginHorizontal="2dp"
+        android:gravity="center"
+        android:orientation="vertical">
+        <TextView android:id="@+id/q_emoji_2" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/q_label_2" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end"
+            android:textColor="@color/widget_text" android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- "+": new entry, choose the category in the app. -->
+    <LinearLayout
+        android:id="@+id/q_add"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="2dp"
+        android:gravity="center"
+        android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="+" android:textColor="@color/widget_accent" android:textSize="24sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Tambah" android:textColor="@color/widget_text" android:textSize="10sp" />
+    </LinearLayout>
+</LinearLayout>
