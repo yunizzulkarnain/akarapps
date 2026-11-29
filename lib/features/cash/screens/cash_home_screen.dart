@@ -7,6 +7,7 @@ import '../logic/cash_summary.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import '../../../app/language_picker.dart';
 import '../cloud/cash_cloud.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
@@ -78,9 +79,16 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             onPressed: () => _go(const CategoriesScreen()),
           ),
           PopupMenuButton<String>(
-            onSelected: (v) =>
-                _go(v == 'cloud' ? const CloudScreen() : const ImportScreen()),
+            onSelected: (v) => v == 'lang'
+                ? pickLanguage(context)
+                : _go(
+                    v == 'cloud' ? const CloudScreen() : const ImportScreen(),
+                  ),
             itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'lang',
+                child: Text(tr('Language', 'Bahasa')),
+              ),
               PopupMenuItem(
                 value: 'cloud',
                 child: Text(tr('Cloud & Sync', 'Awan & Sync')),

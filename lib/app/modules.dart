@@ -19,7 +19,7 @@ class AppModule {
   /// akarapps://cash/add?cat=x. Return null to open [builder] instead.
   final Widget? Function(Uri link)? linkBuilder;
 
-  /// False = phone only (hidden on the web version at akarapps.pages.dev/hub).
+  /// False = phone only (hidden on the web version at akarapps.pages.dev/akar-cash).
   final bool onWeb;
 
   String get title => _title();

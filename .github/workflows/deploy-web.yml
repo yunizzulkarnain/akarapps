@@ -1,5 +1,5 @@
 # Builds the web version and deploys it to Cloudflare Pages on every push
-# to main: https://akarapps.pages.dev/hub/ (the root / redirects there).
+# to main: https://akarapps.pages.dev/akar-cash/ (the root / redirects there).
 # Needs the repo secret CLOUDFLARE_API_TOKEN (a Cloudflare token with
 # "Cloudflare Pages: Edit"). Without it, this workflow does nothing.
 name: Deploy web
@@ -24,10 +24,10 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: |
           flutter pub get
-          flutter build web --base-href /hub/ --no-wasm-dry-run
+          flutter build web --base-href /akar-cash/ --no-wasm-dry-run
           mkdir -p site
-          cp -r build/web site/hub
-          printf '/  /hub/  302\n' > site/_redirects
+          cp -r build/web site/akar-cash
+          printf '/  /akar-cash/  302\n' > site/_redirects
       - name: Deploy to Cloudflare Pages
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: npx -y wrangler@4 pages deploy site --project-name akarapps --branch main --commit-dirty=true

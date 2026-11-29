@@ -1,11 +1,11 @@
 {
-    "name": "AkarApps",
-    "short_name": "AkarApps",
+    "name": "AkarCash",
+    "short_name": "AkarCash",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#7A4A24",
     "theme_color": "#7A4A24",
-    "description": "AkarApps: AkarCash and more, on the web.",
+    "description": "AkarCash: daily spending and accounts, on the web.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
