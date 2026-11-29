@@ -145,6 +145,7 @@ class FamilyStats {
   List<Bar> get ethnics => _counts(people.map((p) => p.ethnic));
   List<Bar> get religions => _counts(people.map((p) => p.religion));
   List<Bar> get occupations => _counts(people.map((p) => p.occupation));
+  List<Bar> get educations => _counts(people.map((p) => p.education));
 
   List<Bar> _counts(Iterable<String?> values) {
     final out = <String, int>{};

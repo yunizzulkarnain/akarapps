@@ -86,6 +86,7 @@ class _PersonFormState extends State<_PersonForm> {
   late final _notes = TextEditingController(text: _data['notes'] as String?);
   late final _race = TextEditingController(text: _data['race'] as String?);
   late final _ethnic = TextEditingController(text: _data['ethnic'] as String?);
+  late final _edu = TextEditingController(text: _data['education'] as String?);
   late final _job = TextEditingController(text: _data['occupation'] as String?);
   late final _religion = TextEditingController(
     text: _data['religion'] as String?,
@@ -257,6 +258,7 @@ class _PersonFormState extends State<_PersonForm> {
     _data['ethnic'] = _ethnic.text.trim();
     _data['religion'] = _religion.text.trim();
     _data['occupation'] = _job.text.trim();
+    _data['education'] = _edu.text.trim();
     if (_data['death'] != null) _data['deceased'] = true;
     final id = _data['id'] as String;
     await store.put('person', _data);
@@ -433,8 +435,8 @@ class _PersonFormState extends State<_PersonForm> {
                 icon: const Icon(Icons.expand_more),
                 label: Text(
                   tr(
-                    'More: place, race, religion, job, parents, notes',
-                    'Lagi: tempat, bangsa, agama, pekerjaan, ibu bapa, catatan',
+                    'More: place, race, religion, education, job, parents, notes',
+                    'Lagi: tempat, bangsa, agama, pendidikan, kerja, ibu bapa, catatan',
                   ),
                 ),
                 onPressed: () => setState(() => _more = true),
@@ -467,6 +469,15 @@ class _PersonFormState extends State<_PersonForm> {
               controller: _religion,
               label: tr('Religion', 'Agama'),
               options: religionOptions(store.tree),
+            ),
+            SuggestField(
+              controller: _edu,
+              label: tr('Education (highest)', 'Pendidikan (tertinggi)'),
+              hint: tr(
+                'e.g. SPM, Diploma, Degree',
+                'cth. SPM, Diploma, Ijazah',
+              ),
+              options: educationOptions(store.tree),
             ),
             SuggestField(
               controller: _job,
@@ -597,6 +608,38 @@ List<String> raceOptions(FamilyTree tree) => _merge(
           'Other',
         ],
   tree.people.values.map((p) => p.race),
+);
+
+/// Highest education choices (Malaysian levels), plus any already used.
+List<String> educationOptions(FamilyTree tree) => _merge(
+  Lang.isMalay
+      ? [
+          'Tiada sekolah formal',
+          'Sekolah rendah',
+          'SRP / PMR / PT3',
+          'SPM',
+          'STPM / A-Level',
+          'Sekolah agama / pondok',
+          'Sijil',
+          'Diploma',
+          'Ijazah Sarjana Muda',
+          'Sarjana',
+          'PhD',
+        ]
+      : [
+          'No formal schooling',
+          'Primary school',
+          'SRP / PMR / PT3',
+          'SPM',
+          'STPM / A-Level',
+          'Religious school / pondok',
+          'Certificate',
+          'Diploma',
+          "Bachelor's degree",
+          "Master's degree",
+          'PhD',
+        ],
+  tree.people.values.map((p) => p.education),
 );
 
 /// Occupation choices: common ones plus any already used in the tree.
