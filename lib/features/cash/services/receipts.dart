@@ -36,6 +36,33 @@ class Receipts {
     return short.isEmpty ? 'file' : short;
   }
 
+  /// Adds an extension when [name] has none, guessed from the first bytes
+  /// (files shared from other apps often come without one).
+  static String withExtension(String name, List<int> bytes) {
+    if (name.contains('.')) return name;
+    bool starts(List<int> sig) =>
+        bytes.length >= sig.length &&
+        List.generate(sig.length, (i) => bytes[i] == sig[i]).every((x) => x);
+    String? ext;
+    if (starts([0x25, 0x50, 0x44, 0x46])) ext = 'pdf';
+    if (starts([0xFF, 0xD8, 0xFF])) ext = 'jpg';
+    if (starts([0x89, 0x50, 0x4E, 0x47])) ext = 'png';
+    if (starts([0x50, 0x4B, 0x03, 0x04])) {
+      // Office files are zip files; look for their folder names inside.
+      final head = String.fromCharCodes(
+        bytes.take(4000).where((b) => b >= 32 && b < 127),
+      );
+      ext = head.contains('xl/')
+          ? 'xlsx'
+          : head.contains('word/')
+          ? 'docx'
+          : head.contains('ppt/')
+          ? 'pptx'
+          : 'zip';
+    }
+    return ext == null ? name : '$name.$ext';
+  }
+
   /// Stores a new receipt and queues it for upload. Returns its file name.
   static Future<String> addBytes(
     String entryId,
@@ -43,7 +70,8 @@ class Receipts {
     Uint8List bytes,
   ) async {
     final name =
-        '${entryId}_${DateTime.now().millisecondsSinceEpoch}_${safeName(originalName)}';
+        '${entryId}_${DateTime.now().millisecondsSinceEpoch}_'
+        '${safeName(withExtension(originalName, bytes))}';
     await _save(name, bytes);
     final book = await CashBook.open();
     book.markFileUpload(name);

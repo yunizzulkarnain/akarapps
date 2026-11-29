@@ -298,7 +298,8 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
               Dialog(child: InteractiveViewer(child: Image.memory(bytes))),
         );
       } else {
-        saveBytes(Receipts.label(name), bytes); // browser download
+        // Browser download; older receipts may lack an extension.
+        saveBytes(Receipts.withExtension(Receipts.label(name), bytes), bytes);
       }
     } catch (e) {
       _snack(

@@ -11,6 +11,7 @@ import 'package:akarapps/features/cash/models/cash_models.dart';
 import 'package:akarapps/features/cash/services/cash_book.dart';
 import 'package:akarapps/features/cash/services/cash_widget_sync.dart';
 import 'package:akarapps/features/cash/services/money_manager_import.dart';
+import 'package:akarapps/features/cash/services/receipts.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,6 +44,24 @@ void main() {
       expect(showRm(123450), 'RM •••');
       expect(showRm(5, withSymbol: false), '•••');
       expect(formatRm(123450), 'RM 1,234.50'); // edit screens stay real
+    });
+
+    test('receipt names get an extension from the file contents', () {
+      expect(Receipts.withExtension('a.jpg', [0]), 'a.jpg');
+      expect(
+        Receipts.withExtension('scan', [0x25, 0x50, 0x44, 0x46]),
+        'scan.pdf',
+      );
+      expect(
+        Receipts.withExtension('pic', [0xFF, 0xD8, 0xFF, 0xE0]),
+        'pic.jpg',
+      );
+      final xlsx = [0x50, 0x4B, 0x03, 0x04, ...'..xl/workbook.xml'.codeUnits];
+      expect(
+        Receipts.withExtension('Money Manager - Excel', xlsx),
+        'Money Manager - Excel.xlsx',
+      );
+      expect(Receipts.withExtension('x', [1, 2, 3]), 'x');
     });
 
     test('parseRm reads what people type', () {
