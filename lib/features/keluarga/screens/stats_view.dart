@@ -93,6 +93,22 @@ class StatsView extends StatelessWidget {
         ],
       ),
       _Card(
+        title: tr('Race', 'Bangsa'),
+        subtitle: _people(
+          s.races.fold(0, (a, b) => a + b.count),
+          tr('with race', 'dengan bangsa'),
+        ),
+        children: [_Bars(s.races)],
+      ),
+      _Card(
+        title: tr('Ethnic group', 'Suku / keturunan'),
+        subtitle: _people(
+          s.ethnics.fold(0, (a, b) => a + b.count),
+          tr('with ethnic group', 'dengan suku'),
+        ),
+        children: [_Bars(s.ethnics)],
+      ),
+      _Card(
         title: tr('Relationship status', 'Status perkahwinan'),
         subtitle: _people(n),
         children: [

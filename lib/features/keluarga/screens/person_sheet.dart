@@ -150,6 +150,13 @@ class _PersonSheetState extends State<_PersonSheet> {
               ),
               subtitle: Text(tr('$age years', '$age tahun')),
             ),
+          if (p.race != null || p.ethnic != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.diversity_1_outlined),
+              title: Text(tr('Race · ethnic group', 'Bangsa · suku')),
+              subtitle: Text([?p.race, ?p.ethnic].join(' · ')),
+            ),
           if (p.notes.isNotEmpty)
             ListTile(
               contentPadding: EdgeInsets.zero,

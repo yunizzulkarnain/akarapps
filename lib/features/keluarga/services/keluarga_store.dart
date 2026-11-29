@@ -143,6 +143,9 @@ class KeluargaStore {
   /// Makes [x] and [y] a couple if they are not one yet.
   Future<void> ensureCouple(String x, String y) async {
     if (x == y || coupleOf(x, y) != null) return;
+    // A couple is always a man and a woman.
+    final a = tree.person(x)?.sex, b = tree.person(y)?.sex;
+    if (a != null && a == b && a != Sex.unknown) return;
     await put('couple', {'id': newId('c'), 'a': x, 'b': y});
   }
 

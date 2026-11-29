@@ -163,6 +163,28 @@ void main() {
     expect(links['daud']!.generation, 2);
   });
 
+  test('race and ethnic group', () {
+    final t = buildTree([
+      Rec('person', {
+        'id': 'a',
+        'name': 'A',
+        'race': 'Melayu',
+        'ethnic': 'Minangkabau',
+      }),
+      Rec('person', {
+        'id': 'b',
+        'name': 'B',
+        'race': 'Melayu',
+        'ethnic': 'Jawa',
+      }),
+      Rec('person', {'id': 'c', 'name': 'C'}),
+    ]);
+    final s = FamilyStats(t, 'a', now: now);
+    expect(t.person('a')!.ethnic, 'Minangkabau');
+    expect(s.races, [(label: 'Melayu', count: 2)]);
+    expect(s.ethnics.length, 2);
+  });
+
   test('stats', () {
     final s = FamilyStats(tree, 'me', now: now);
     expect(s.male, 5);
@@ -193,8 +215,11 @@ void main() {
     await store.put('person', {'id': 'b', 'name': 'Ina', 'sex': 'f'});
     await store.ensureCouple('a', 'b');
     await store.ensureCouple('b', 'a'); // no duplicate
+    await store.put('person', {'id': 'm2', 'name': 'Abu', 'sex': 'm'});
+    await store.ensureCouple('a', 'm2'); // same gender: refused
+    await store.remove('person', 'm2');
     expect(store.records.values.where((r) => r.kind == 'couple').length, 1);
-    expect(store.pending.length, 3);
+    expect(store.pending.length, 4);
     expect(store.meId, 'a'); // first person
     final later = DateTime.now().millisecondsSinceEpoch + 60000;
 

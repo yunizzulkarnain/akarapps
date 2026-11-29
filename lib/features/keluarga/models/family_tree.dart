@@ -55,6 +55,8 @@ class Person {
   bool deathRecorded = false;
   String notes = '';
   String? photo; // URL of the profile photo
+  String? race; // e.g. Melayu
+  String? ethnic; // suku / keturunan, e.g. Minangkabau
 
   final List<String> parentFamilies = []; // families where a child
   final List<String> ownFamilies = []; // families where a parent/spouse

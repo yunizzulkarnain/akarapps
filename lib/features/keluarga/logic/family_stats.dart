@@ -139,6 +139,19 @@ class FamilyStats {
     ];
   }
 
+  // ---- Race and ethnic group ------------------------------------------
+
+  List<Bar> get races => _counts(people.map((p) => p.race));
+  List<Bar> get ethnics => _counts(people.map((p) => p.ethnic));
+
+  List<Bar> _counts(Iterable<String?> values) {
+    final out = <String, int>{};
+    for (final v in values) {
+      if (v != null) out.update(v, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return _sortedBars(out);
+  }
+
   // ---- Places ------------------------------------------------------------
 
   List<Bar> birthCountries() => _countries(people.map((p) => p.birthPlace));

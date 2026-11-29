@@ -84,7 +84,18 @@ class _PersonFormState extends State<_PersonForm> {
     text: _data['deathPlace'] as String?,
   );
   late final _notes = TextEditingController(text: _data['notes'] as String?);
+  late final _race = TextEditingController(text: _data['race'] as String?);
+  late final _ethnic = TextEditingController(text: _data['ethnic'] as String?);
   bool _more = false; // show the optional fields
+
+  /// Gender is fixed when adding a father, mother, or the spouse of
+  /// someone whose gender is known (a spouse is always the other gender).
+  bool get _sexLocked =>
+      _isNew &&
+      (widget.addAs == AddAs.father ||
+          widget.addAs == AddAs.mother ||
+          (widget.addAs == AddAs.spouse &&
+              widget.relative?.sex != Sex.unknown));
   bool _uploading = false;
 
   bool get _isNew => widget.personId == null;
@@ -102,6 +113,14 @@ class _PersonFormState extends State<_PersonForm> {
     _more = existing != null && _data.keys.length > 5;
     if (!_isNew) return;
     final r = widget.relative;
+    // Race and ethnic group usually follow the father's side: start with
+    // the relative's for a father, child or sibling (can be changed).
+    if (r != null &&
+        {AddAs.father, AddAs.child, AddAs.sibling}.contains(widget.addAs)) {
+      final from = store.rec('person', r.id);
+      _data['race'] = from?.str('race');
+      _data['ethnic'] = from?.str('ethnic');
+    }
     switch (widget.addAs) {
       case AddAs.father:
         _data['sex'] = 'm';
@@ -173,14 +192,64 @@ class _PersonFormState extends State<_PersonForm> {
     }
   }
 
+  /// A spouse is always the other gender, and a father is a man and a
+  /// mother a woman. Returns an error text, or null when the chosen gender
+  /// fits every link this person has.
+  String? _genderProblem() {
+    final sex = switch (_data['sex']) {
+      'm' => Sex.male,
+      'f' => Sex.female,
+      _ => Sex.unknown,
+    };
+    if (sex == Sex.unknown) return null;
+    final id = _data['id'] as String;
+    final me = store.tree.person(id);
+    final spouses = [
+      if (me != null) ...store.tree.spousesOf(me),
+      if (_isNew && widget.addAs == AddAs.spouse) ?widget.relative,
+    ];
+    for (final s in spouses) {
+      if (s.sex == sex) {
+        return tr(
+          '${s.name} is their spouse, so they must be the other gender.',
+          '${s.name} ialah pasangannya, jadi jantina mesti berlainan.',
+        );
+      }
+    }
+    for (final r in store.records.values) {
+      if (r.kind != 'person' || r.deleted) continue;
+      if (sex == Sex.female && r.str('father') == id) {
+        return tr(
+          'Set as the father of ${r.str('name')}, so must be male.',
+          'Ditetapkan sebagai bapa ${r.str('name')}, jadi mesti lelaki.',
+        );
+      }
+      if (sex == Sex.male && r.str('mother') == id) {
+        return tr(
+          'Set as the mother of ${r.str('name')}, so must be female.',
+          'Ditetapkan sebagai ibu ${r.str('name')}, jadi mesti perempuan.',
+        );
+      }
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final problem = _genderProblem();
+    if (problem != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
     _data['name'] = _name.text.trim();
     _data['birth'] = dateToText(parseDateInput(_birth.text));
     _data['birthPlace'] = _birthPlace.text.trim();
     _data['death'] = dateToText(parseDateInput(_death.text));
     _data['deathPlace'] = _deathPlace.text.trim();
     _data['notes'] = _notes.text.trim();
+    _data['race'] = _race.text.trim();
+    _data['ethnic'] = _ethnic.text.trim();
     if (_data['death'] != null) _data['deceased'] = true;
     final id = _data['id'] as String;
     await store.put('person', _data);
@@ -199,6 +268,15 @@ class _PersonFormState extends State<_PersonForm> {
           final other = child[key == 'father' ? 'mother' : 'father'];
           if (other is String) await store.ensureCouple(id, other);
         case AddAs.spouse:
+          // Relative's gender not set yet: it is the other one.
+          final sex = _data['sex'];
+          if (r.sex == Sex.unknown && sex != null) {
+            final rel = Map<String, dynamic>.of(
+              store.rec('person', r.id)!.data,
+            );
+            rel['sex'] = sex == 'm' ? 'f' : 'm';
+            await store.put('person', rel);
+          }
           await store.ensureCouple(r.id, id);
         default:
       }
@@ -326,8 +404,9 @@ class _PersonFormState extends State<_PersonForm> {
                       emptySelectionAllowed: true,
                       showSelectedIcon: false,
                       selected: {?_data['sex'] as String?},
-                      onSelectionChanged: (s) =>
-                          setState(() => _data['sex'] = s.firstOrNull),
+                      onSelectionChanged: _sexLocked
+                          ? null
+                          : (s) => setState(() => _data['sex'] = s.firstOrNull),
                     ),
                   ],
                 ),
@@ -347,8 +426,8 @@ class _PersonFormState extends State<_PersonForm> {
                 icon: const Icon(Icons.expand_more),
                 label: Text(
                   tr(
-                    'More: place, passed away, parents, notes',
-                    'Lagi: tempat, meninggal, ibu bapa, catatan',
+                    'More: place, race, passed away, parents, notes',
+                    'Lagi: tempat, bangsa, meninggal, ibu bapa, catatan',
                   ),
                 ),
                 onPressed: () => setState(() => _more = true),
@@ -362,6 +441,20 @@ class _PersonFormState extends State<_PersonForm> {
                 labelText: tr('Place of birth', 'Tempat lahir'),
                 hintText: tr('e.g. Gombak, Selangor', 'cth. Gombak, Selangor'),
               ),
+            ),
+            SuggestField(
+              controller: _race,
+              label: tr('Race', 'Bangsa'),
+              options: raceOptions(store.tree),
+            ),
+            SuggestField(
+              controller: _ethnic,
+              label: tr('Ethnic group', 'Suku / keturunan'),
+              hint: tr(
+                'e.g. Minangkabau, Jawa, Bugis, Hakka',
+                'cth. Minangkabau, Jawa, Bugis, Hakka',
+              ),
+              options: ethnicOptions(store.tree),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -451,6 +544,152 @@ class _PersonFormState extends State<_PersonForm> {
             child: Text(tr('Remove photo', 'Buang gambar')),
           ),
       ],
+    );
+  }
+}
+
+/// Race choices: common Malaysian ones plus any already used in the tree.
+List<String> raceOptions(FamilyTree tree) => _merge(
+  Lang.isMalay
+      ? [
+          'Melayu',
+          'Cina',
+          'India',
+          'Bumiputera Sabah',
+          'Bumiputera Sarawak',
+          'Orang Asli',
+          'Siam',
+          'Serani',
+          'Arab',
+          'Lain-lain',
+        ]
+      : [
+          'Malay',
+          'Chinese',
+          'Indian',
+          'Sabah Bumiputera',
+          'Sarawak Bumiputera',
+          'Orang Asli',
+          'Siamese',
+          'Eurasian',
+          'Arab',
+          'Other',
+        ],
+  tree.people.values.map((p) => p.race),
+);
+
+/// Ethnic group (suku / keturunan) choices, plus any used in the tree.
+List<String> ethnicOptions(FamilyTree tree) => _merge(const [
+  'Minangkabau',
+  'Jawa',
+  'Bugis',
+  'Banjar',
+  'Mandailing',
+  'Rawa',
+  'Kerinci',
+  'Acheh',
+  'Boyan',
+  'Melayu Anak Jati',
+  'Arab',
+  'Siam',
+  'Hokkien',
+  'Kantonis',
+  'Hakka',
+  'Teochew',
+  'Hainan',
+  'Foochow',
+  'Tamil',
+  'Malayali',
+  'Telugu',
+  'Punjabi',
+  'Kadazandusun',
+  'Bajau',
+  'Murut',
+  'Iban',
+  'Bidayuh',
+  'Melanau',
+  'Orang Ulu',
+], tree.people.values.map((p) => p.ethnic));
+
+List<String> _merge(List<String> base, Iterable<String?> used) {
+  final out = [...base];
+  for (final u in used) {
+    if (u != null && u.isNotEmpty && !out.contains(u)) out.add(u);
+  }
+  return out;
+}
+
+/// A text box that suggests choices while typing, but accepts any text.
+class SuggestField extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final String? hint;
+  final List<String> options;
+
+  const SuggestField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.options,
+    this.hint,
+  });
+
+  @override
+  State<SuggestField> createState() => _SuggestFieldState();
+}
+
+class _SuggestFieldState extends State<SuggestField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RawAutocomplete<String>(
+      textEditingController: widget.controller,
+      focusNode: _focus,
+      optionsBuilder: (v) {
+        final q = v.text.trim().toLowerCase();
+        return widget.options.where(
+          (o) => q.isEmpty || o.toLowerCase().contains(q),
+        );
+      },
+      fieldViewBuilder: (context, controller, focus, onSubmit) => TextFormField(
+        controller: controller,
+        focusNode: focus,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: widget.hint,
+          suffixIcon: const Icon(Icons.arrow_drop_down),
+        ),
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240, maxWidth: 320),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final o in options)
+                  ListTile(
+                    dense: true,
+                    title: Text(o),
+                    onTap: () => onSelected(o),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
