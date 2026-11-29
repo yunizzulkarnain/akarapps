@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../features/keluarga/services/keluarga_widget_sync.dart';
 import '../features/solat/services/background_refresh.dart';
 import 'lang.dart';
 
@@ -10,7 +11,10 @@ import 'lang.dart';
 ///
 /// To add a module's job: write a `Future<void> refreshX()` in the module
 /// and add it to the list below.
-final List<Future<void> Function()> _dailyJobs = [refreshSolat];
+final List<Future<void> Function()> _dailyJobs = [
+  refreshSolat,
+  refreshKeluargaWidget,
+];
 
 const _taskName = 'akarapps-daily-refresh';
 

@@ -55,6 +55,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/cash_widget_info"/>
         </receiver>
+        <!-- AkarKeluarga next-birthday widget (code: KeluargaWidgetProvider.kt). -->
+        <receiver
+            android:name=".KeluargaWidgetProvider"
+            android:exported="true"
+            android:label="AkarKeluarga">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keluarga_widget_info"/>
+        </receiver>
         <!-- From the home_widget plugin: wakes the widget at each prayer time. -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"

@@ -2,4 +2,5 @@
 <resources>
     <string name="widget_description">Next prayer and today\'s five prayer times</string>
     <string name="cash_widget_description">AkarCash: today\'s spending and quick-add buttons</string>
+    <string name="keluarga_widget_description">AkarKeluarga: next family birthday or anniversary</string>
 </resources>

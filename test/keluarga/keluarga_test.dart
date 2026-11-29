@@ -4,6 +4,10 @@ import 'package:akarapps/features/keluarga/logic/upcoming.dart';
 import 'package:akarapps/features/keluarga/models/family_tree.dart';
 import 'package:akarapps/features/keluarga/models/records.dart';
 import 'package:akarapps/features/keluarga/services/keluarga_store.dart';
+import 'package:akarapps/features/keluarga/services/keluarga_widget_sync.dart';
+
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -211,5 +215,20 @@ void main() {
     await store.open('t1', 'Test', 'owner');
     expect(store.tree.person('a')!.name, 'Ali');
     expect(store.pending, contains('person:a'));
+  });
+
+  test('widget JSON: soonest first, with dates for the countdown', () {
+    final j = jsonDecode(KeluargaWidgetSync.buildJson(tree, now)) as Map;
+    final events = (j['events'] as List).cast<Map>();
+    expect(events.first, {
+      'date': '2026-12-09',
+      'name': 'Salmah binti Daud',
+      'years': 68,
+      'kind': 'birthday',
+    });
+    final anniv = events.firstWhere((e) => e['kind'] == 'anniversary');
+    expect(anniv['name'], 'Hassan & Salmah');
+    expect(anniv['date'], '2027-05-05');
+    expect(j['inDays'], 'In %d days');
   });
 }

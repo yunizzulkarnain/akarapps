@@ -11,6 +11,7 @@ import '../../../app/lang.dart';
 import '../../cash/cloud/cloud_api.dart' show CloudError;
 import '../models/records.dart';
 import '../services/keluarga_store.dart';
+import '../services/keluarga_widget_sync.dart';
 import 'keluarga_api.dart';
 
 /// Login, the list of trees, and syncing the open tree for AkarKeluarga.
@@ -55,8 +56,19 @@ class KeluargaCloud {
       // No secure storage (tests): stay logged out.
     }
     store.onLocalChange = syncSoon;
+    // Keep the home screen widget up to date after edits and syncs.
+    store.changes.addListener(_pushWidget);
     if (loggedIn) await refreshTrees(openLast: true);
     changed.value++;
+  }
+
+  Timer? _widgetTimer;
+  void _pushWidget() {
+    _widgetTimer?.cancel();
+    _widgetTimer = Timer(
+      const Duration(seconds: 2),
+      () => KeluargaWidgetSync.push(store.tree),
+    );
   }
 
   /// Sets up Google sign-in. On the web, Google's own button signs in and

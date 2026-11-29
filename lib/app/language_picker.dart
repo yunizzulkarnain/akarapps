@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/cash/services/cash_book.dart';
 import '../features/cash/services/cash_widget_sync.dart';
 import '../features/solat/services/background_refresh.dart';
+import '../features/keluarga/services/keluarga_widget_sync.dart';
 import 'lang.dart';
 
 /// Asks English or Bahasa Melayu, saves it, and refreshes the widgets.
@@ -36,5 +37,8 @@ Future<void> refreshWidgetsForLanguage() async {
   } catch (_) {}
   try {
     await refreshSolat();
+  } catch (_) {}
+  try {
+    await refreshKeluargaWidget();
   } catch (_) {}
 }
