@@ -27,6 +27,9 @@ jobs:
           flutter build web --base-href /akar-cash/ --no-wasm-dry-run
           mkdir -p site
           cp -r build/web site/akar-cash
+          # AkarKeluarga on its own page: same app, opens that module.
+          cp -r build/web site/akar-keluarga
+          sed -i 's#<base href="/akar-cash/">#<base href="/akar-keluarga/">#; s#<title>[^<]*</title>#<title>AkarKeluarga</title>#; s#content="AkarCash"#content="AkarKeluarga"#' site/akar-keluarga/index.html
           printf '/  /akar-cash/  302\n' > site/_redirects
       - name: Deploy to Cloudflare Pages
         if: env.CLOUDFLARE_API_TOKEN != ''

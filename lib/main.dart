@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app/background.dart';
 import 'app/lang.dart';
 import 'app/home_screen.dart';
-import 'features/cash/screens/cash_home_screen.dart';
 import 'app/modules.dart';
 
 Future<void> main() async {
@@ -28,6 +27,7 @@ class AkarApps extends StatefulWidget {
 
 class _AkarAppsState extends State<AkarApps> {
   final _nav = GlobalKey<NavigatorState>();
+  final _webModule = kIsWeb ? moduleForWebPath(Uri.base) : null;
 
   @override
   void initState() {
@@ -66,16 +66,18 @@ class _AkarAppsState extends State<AkarApps> {
   Widget _app() {
     return MaterialApp(
       navigatorKey: _nav,
-      title: kIsWeb ? 'AkarCash' : 'AkarApps',
+      title: _webModule?.title ?? 'AkarApps',
       theme: ThemeData(colorSchemeSeed: _wood, useMaterial3: true),
       darkTheme: ThemeData(
         colorSchemeSeed: _wood,
         brightness: Brightness.dark,
         useMaterial3: true,
       ),
-      // The web version (akarapps.pages.dev/akar-cash) is AkarCash only, so
-      // it opens straight into it.
-      home: kIsWeb ? const CashHomeScreen() : const HomeScreen(),
+      // The web version opens one module on its own, picked by the
+      // address: akarapps.pages.dev/akar-cash/ or /akar-keluarga/.
+      home: _webModule == null
+          ? const HomeScreen()
+          : Builder(builder: _webModule.builder),
       // On a wide browser window, keep the app phone-width in the middle.
       builder: kIsWeb
           ? (context, child) => ColoredBox(

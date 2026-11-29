@@ -5,6 +5,7 @@ import 'lang.dart';
 
 import '../features/cash/screens/cash_home_screen.dart';
 import '../features/cash/screens/entry_edit_screen.dart';
+import '../features/keluarga/screens/keluarga_home_screen.dart';
 import '../features/solat/screens/today_screen.dart';
 
 /// One tool inside AkarApps, shown as a tile on the home screen.
@@ -67,7 +68,25 @@ final modules = <AppModule>[
         ? EntryEditScreen(presetCategoryId: link.queryParameters['cat'])
         : null,
   ),
+  AppModule(
+    'keluarga',
+    () => 'AkarKeluarga',
+    () => tr('Family tree & birthdays', 'Salasilah & hari jadi keluarga'),
+    Icons.diversity_3,
+    (_) => const KeluargaHomeScreen(),
+  ),
 ];
+
+/// Web pages, each opening one module on its own, e.g.
+/// akarapps.pages.dev/akar-keluarga/ (see tool/deploy_web.sh).
+const webPaths = {'akar-cash': 'cash', 'akar-keluarga': 'keluarga'};
+
+/// On the web: the module for the page's address (AkarCash if the address
+/// is not one of [webPaths]). Null on the phone.
+AppModule? moduleForWebPath(Uri address) {
+  final first = address.pathSegments.isEmpty ? '' : address.pathSegments.first;
+  return moduleById(webPaths[first] ?? 'cash');
+}
 
 /// Modules shown on this platform.
 List<AppModule> get visibleModules =>
