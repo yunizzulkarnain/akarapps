@@ -38,6 +38,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Guna lokasi semasa'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'shah alam');
     await tester.pumpAndSettle();
     expect(find.text('SGR01'), findsOneWidget);

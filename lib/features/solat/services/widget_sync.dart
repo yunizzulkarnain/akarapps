@@ -16,11 +16,15 @@ class WidgetSync {
   /// Saves today and the coming days, redraws the widget, and asks Android to
   /// redraw it again at every prayer time, Syuruk and midnight.
   /// Never throws: a widget problem must not break the app.
-  static Future<void> push(String zone, List<PrayerDay> days) async {
+  static Future<void> push(
+    String zone,
+    List<PrayerDay> days, {
+    String? place,
+  }) async {
     try {
       await HomeWidget.saveWidgetData<String>(
         'solat_json',
-        buildJson(zone, days, DateTime.now()),
+        buildJson(zone, days, DateTime.now(), place: place),
       );
       await HomeWidget.updateWidget(qualifiedAndroidName: provider);
 
@@ -42,10 +46,16 @@ class WidgetSync {
   }
 
   /// The JSON the widget reads. Only days from today onward are included.
-  static String buildJson(String zone, List<PrayerDay> days, DateTime now) {
+  static String buildJson(
+    String zone,
+    List<PrayerDay> days,
+    DateTime now, {
+    String? place,
+  }) {
     final today = DateTime(now.year, now.month, now.day);
     return jsonEncode({
       'zone': zone,
+      'place': place ?? zone, // shown in the widget, e.g. "Kajang"
       'days': [
         for (final d in days)
           if (!d.date.isBefore(today))

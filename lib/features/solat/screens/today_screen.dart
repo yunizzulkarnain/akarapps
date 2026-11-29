@@ -6,6 +6,7 @@ import '../data/zones.dart';
 import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
 import '../services/solat_loader.dart';
+import '../services/location_zone.dart';
 import '../services/solat_repository.dart';
 import '../services/widget_sync.dart';
 import '../services/zone_store.dart';
@@ -22,6 +23,7 @@ class TodayScreen extends StatefulWidget {
 class _TodayScreenState extends State<TodayScreen> {
   final _repo = SolatRepository();
   String? _zone;
+  String? _place; // town name when the zone comes from location, e.g. "Kajang"
   List<PrayerDay> _days = []; // this month (+ next month near month end)
   MonthResult? _info; // where this month's data came from
   String? _error;
@@ -52,10 +54,13 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Future<void> _start() async {
     final saved = await ZoneStore.load();
+    _place = await ZoneStore.loadPlace();
     if (!mounted) return;
     if (saved != null) {
       _zone = saved;
       await _load();
+      // In location mode, quietly check if we moved (never shows a prompt).
+      if (await ZoneStore.isAuto()) _useLocation(ask: false);
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => _pickZone());
     }
@@ -66,10 +71,42 @@ class _TodayScreenState extends State<TodayScreen> {
       context,
       MaterialPageRoute(builder: (_) => ZonePickerScreen(current: _zone)),
     );
-    if (code == null || code == _zone) return;
+    if (code == null) return;
+    if (code == ZonePickerScreen.useLocation) return _useLocation(ask: true);
     await ZoneStore.save(code);
+    setState(() => _place = null);
     _zone = code;
     await _load();
+  }
+
+  /// Sets zone + town from the phone's location. [ask] = user tapped it,
+  /// so permission prompts and error messages are fine.
+  Future<void> _useLocation({required bool ask}) async {
+    if (ask && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Mencari lokasi...')));
+    }
+    try {
+      final found = await locateZone(ask: ask);
+      await ZoneStore.saveAuto(found.zone, found.place);
+      if (!mounted) return;
+      final zoneChanged = found.zone != _zone;
+      setState(() {
+        _place = found.place;
+        _zone = found.zone;
+      });
+      // Reload if the zone changed; otherwise just refresh the widget's name.
+      if (zoneChanged) {
+        await _load();
+      } else {
+        await WidgetSync.push(found.zone, _days, place: found.place);
+      }
+    } catch (e) {
+      if (ask && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
   }
 
   /// Loads this month (+ next month near month end). [force] re-downloads.
@@ -110,7 +147,12 @@ class _TodayScreenState extends State<TodayScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_zone ?? 'Pilih zon'),
+              Flexible(
+                child: Text(
+                  _zone == null ? 'Pilih zon' : (_place ?? _zone!),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               const Icon(Icons.arrow_drop_down),
             ],
           ),
@@ -177,7 +219,10 @@ class _TodayScreenState extends State<TodayScreen> {
           if (zone != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(zone.areas, style: theme.textTheme.bodySmall),
+              child: Text(
+                '${zone.code} • ${zone.areas}',
+                style: theme.textTheme.bodySmall,
+              ),
             ),
           const SizedBox(height: 16),
 

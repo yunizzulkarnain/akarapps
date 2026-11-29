@@ -26,7 +26,7 @@ import java.util.Locale
  * 2+ rows high (solat_widget.xml) shows the next prayer with a countdown.
  *
  * JSON shape (written by lib/services/widget_sync.dart):
- * { "zone": "SGR01",
+ * { "zone": "SGR01", "place": "Kajang",
  *   "days": [ { "date": "2026-11-28", "dateText": "Sabtu, 28 November 2026",
  *               "hijriText": "18 Jamadilakhir 1448",
  *               "fajr": "05:48", "syuruk": "06:55", "dhuhr": "13:00", "asr": "16:20",
@@ -105,7 +105,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
 
     /**
      * 5x1: today's five times, with the CURRENT prayer period highlighted.
-     *  - Subuh until Syuruk, then nothing until Zohor (not a prayer time).
+     *  - Subuh until Syuruk, then Zohor (the next prayer) from Syuruk on.
      *  - Zohor until Asar, Asar until Maghrib, Maghrib until Isyak.
      *  - Isyak until the next Subuh, so also after midnight.
      */
@@ -119,12 +119,11 @@ class SolatWidgetProvider : HomeWidgetProvider() {
 
         fun at(key: String) = toMillis(todayText, today.getString(key))
 
-        // Index of the current period: 0 = Subuh ... 4 = Isyak, -1 = none.
+        // Index of the period to highlight: 0 = Subuh ... 4 = Isyak.
         val current = when {
             now < at("fajr") -> 4 // after midnight, before Subuh: still Isyak
             now < at("syuruk") -> 0
-            now < at("dhuhr") -> -1 // between Syuruk and Zohor
-            now < at("asr") -> 1
+            now < at("asr") -> 1 // from Syuruk: Zohor is next, so highlight it
             now < at("maghrib") -> 2
             now < at("isha") -> 3
             else -> 4
@@ -134,7 +133,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             val bg = if (i == current) R.drawable.widget_cell_highlight else 0
             views.setInt(cellIds[i], "setBackgroundResource", bg)
         }
-        views.setTextViewText(R.id.header, json.getString("zone") + " · " + today.optString("dateText", todayText))
+        views.setTextViewText(R.id.header, json.optString("place", json.getString("zone")) + " · " + today.optString("dateText", todayText))
         views.setViewVisibility(R.id.message, View.GONE)
         views.setViewVisibility(R.id.top_line, View.VISIBLE)
         views.setViewVisibility(R.id.times_row, View.VISIBLE)
@@ -169,7 +168,7 @@ class SolatWidgetProvider : HomeWidgetProvider() {
             views.setInt(cellIds[i], "setBackgroundResource", bg)
         }
         views.setViewVisibility(R.id.times_row, View.VISIBLE)
-        views.setTextViewText(R.id.header, json.getString("zone") + " · " + day.optString("hijriText", ""))
+        views.setTextViewText(R.id.header, json.optString("place", json.getString("zone")) + " · " + day.optString("hijriText", ""))
         views.setTextViewText(R.id.next_name, names[nextIndex])
         views.setTextViewText(R.id.next_time, SimpleDateFormat("HH:mm", Locale.US).format(nextMillis))
 

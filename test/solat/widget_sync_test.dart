@@ -26,6 +26,7 @@ void main() {
       ], DateTime(2026, 11, 28, 10)),
     );
     expect(j['zone'], 'SGR01');
+    expect(j['place'], 'SGR01'); // no town name -> zone code
     final days = j['days'] as List;
     expect(days.map((d) => d['date']), ['2026-11-28', '2026-11-29']);
     for (final k in [
@@ -42,5 +43,17 @@ void main() {
     expect(days.first['hijriText'], '21 Jamadilawal 1448');
     expect(days.first['asr'], '16:20');
     expect(days.first['dateText'], 'Sabtu, 28 November 2026');
+  });
+
+  test('widget JSON carries the town name', () {
+    final j = jsonDecode(
+      WidgetSync.buildJson(
+        'SGR01',
+        [day(28)],
+        DateTime(2026, 11, 28),
+        place: 'Kajang',
+      ),
+    );
+    expect(j['place'], 'Kajang');
   });
 }

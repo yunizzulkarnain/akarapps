@@ -39,6 +39,8 @@ dependencies:
   home_widget: ^0.10.0
   workmanager: ^0.10.10
   shared_preferences: ^2.5.6
+  geolocator: ^14.1.2
+  geocoding: ^5.0.1
 
 dev_dependencies:
   flutter_test:

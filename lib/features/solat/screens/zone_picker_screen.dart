@@ -3,9 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../data/zones.dart';
 
 /// Full-screen list of zones, grouped by state, with a search box.
-/// Returns the chosen zone code with Navigator.pop, or null if cancelled.
+/// Returns the chosen zone code with Navigator.pop, [useLocation] if the user
+/// wants the zone from the phone's location, or null if cancelled.
 class ZonePickerScreen extends StatefulWidget {
   const ZonePickerScreen({super.key, this.current});
+
+  /// Returned when the user taps "Guna lokasi semasa".
+  static const useLocation = '__location__';
 
   final String? current; // ticked in the list
 
@@ -67,6 +71,13 @@ class _ZonePickerScreenState extends State<ZonePickerScreen> {
               onChanged: (v) => setState(() => _query = v.trim()),
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.my_location),
+            title: const Text('Guna lokasi semasa'),
+            subtitle: const Text('Zon dan nama bandar ikut lokasi telefon'),
+            onTap: () => Navigator.pop(context, ZonePickerScreen.useLocation),
+          ),
+          const Divider(height: 1),
           Expanded(
             child: rows.isEmpty
                 ? const Center(child: Text('Tiada zon dijumpai'))

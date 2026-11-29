@@ -11,5 +11,5 @@ Future<void> refreshSolat() async {
   final zone = await ZoneStore.load();
   if (zone == null) return; // user has not picked a zone yet
   final loaded = await loadDays(SolatRepository(), zone, DateTime.now());
-  await WidgetSync.push(zone, loaded.days);
+  await WidgetSync.push(zone, loaded.days, place: await ZoneStore.loadPlace());
 }

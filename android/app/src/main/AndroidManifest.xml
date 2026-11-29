@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Needed to download solat times from JAKIM (release builds block network without it). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Town-level location to pick the solat zone and show the town name. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Lets the widget's scheduled updates survive a phone restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
