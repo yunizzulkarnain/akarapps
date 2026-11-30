@@ -76,19 +76,22 @@ class CashBook {
     return book;
   }
 
-  static CashBook? _shared;
+  /// The one shared book. The *loading* is kept, not just the result:
+  /// screens that open at the same moment (e.g. the list and the entry
+  /// screen from the widget) must all get the same book. Keeping only the
+  /// result let each caller load its own copy, so a new entry went into a
+  /// copy the list was not showing.
+  static Future<CashBook>? _shared;
 
   /// The shared book, loaded from disk on first use.
   /// On the web it starts empty and fills from the cloud (no defaults, so
   /// nothing extra is pushed); it is kept in memory only.
-  static Future<CashBook> open() async {
-    if (_shared != null) return _shared!;
-    if (kIsWeb) {
-      return _shared = CashBook._(null, [], [], [], null);
-    }
+  static Future<CashBook> open() => _shared ??= _load();
+
+  static Future<CashBook> _load() async {
+    if (kIsWeb) return CashBook._(null, [], [], [], null);
     final dir = await getApplicationDocumentsDirectory();
-    _shared = await loadFrom(File('${dir.path}/akarcash.json'));
-    return _shared!;
+    return loadFrom(File('${dir.path}/akarcash.json'));
   }
 
   /// Loads from [file]; a missing file gives a fresh book.

@@ -2,7 +2,6 @@ import 'package:akarapps/app/lang.dart';
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:akarapps/features/cash/logic/amount_mask.dart';
 import 'package:akarapps/features/cash/logic/cash_summary.dart';
@@ -13,6 +12,7 @@ import 'package:akarapps/features/cash/services/cash_widget_sync.dart';
 import 'package:akarapps/features/cash/services/money_manager_import.dart';
 import 'package:akarapps/features/cash/services/receipts.dart';
 import 'package:excel/excel.dart' as xl;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CashEntry spend(int sen, DateTime t, {String cat = 'c1', String acc = 'a1'}) =>
@@ -147,6 +147,19 @@ void main() {
         'runcit',
       ]);
     });
+  });
+
+  test('opening the book twice at once gives the same book', () async {
+    // getApplicationDocumentsDirectory needs a fake in tests.
+    final dir = await Directory.systemTemp.createTemp('akarcash');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => dir.path,
+        );
+    final both = await Future.wait([CashBook.open(), CashBook.open()]);
+    expect(identical(both[0], both[1]), isTrue);
+    await dir.delete(recursive: true);
   });
 
   test('entry JSON round trip keeps every field', () {
