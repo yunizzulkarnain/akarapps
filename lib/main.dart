@@ -6,6 +6,7 @@ import 'app/background.dart';
 import 'app/lang.dart';
 import 'app/home_screen.dart';
 import 'app/modules.dart';
+import 'features/solat/services/prayer_notifications.dart';
 import 'features/cash/logic/amount_mask.dart';
 
 Future<void> main() async {
@@ -41,7 +42,16 @@ class _AkarAppsState extends State<AkarApps> {
         .then(_openFromWidget)
         .catchError((_) {});
     HomeWidget.widgetClicked.listen(_openFromWidget, onError: (_) {});
+    // Tapping a prayer reminder opens Solat too (payload = module id).
+    PrayerNotifications.init(onTap: _openModule)
+        .then((_) async {
+          _openModule(await PrayerNotifications.launchPayload());
+        })
+        .catchError((_) {});
   }
+
+  void _openModule(String? id) =>
+      _openFromWidget(id == null ? null : Uri(host: id));
 
   void _openFromWidget(Uri? uri) {
     final module = moduleById(uri?.host);

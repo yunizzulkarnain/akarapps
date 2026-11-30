@@ -8,6 +8,7 @@ import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
 import '../services/solat_loader.dart';
 import '../services/location_zone.dart';
+import '../services/prayer_notifications.dart';
 import '../services/solat_repository.dart';
 import '../services/widget_sync.dart';
 import '../services/zone_store.dart';
@@ -25,6 +26,7 @@ class _TodayScreenState extends State<TodayScreen> {
   final _repo = SolatRepository();
   String? _zone;
   String? _place; // town name when the zone comes from location, e.g. "Kajang"
+  bool _notify = false; // reminders 5 min before each prayer
   List<PrayerDay> _days = []; // this month (+ next month near month end)
   MonthResult? _info; // where this month's data came from
   String? _error;
@@ -56,6 +58,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Future<void> _start() async {
     final saved = await ZoneStore.load();
     _place = await ZoneStore.loadPlace();
+    _notify = await PrayerNotifications.isEnabled();
     if (!mounted) return;
     if (saved != null) {
       _zone = saved;
@@ -112,6 +115,7 @@ class _TodayScreenState extends State<TodayScreen> {
         await _load();
       } else {
         await WidgetSync.push(found.zone, _days, place: found.place);
+        await PrayerNotifications.reschedule(_days, place: found.place);
       }
       return true;
     } catch (e) {
@@ -155,6 +159,46 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
+  /// Bell button: turn reminders on (asks permission) or off.
+  Future<void> _toggleNotify() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_notify) {
+      await PrayerNotifications.disable();
+      setState(() => _notify = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('Reminders off', 'Peringatan dimatikan'))),
+      );
+      return;
+    }
+    final ok = await PrayerNotifications.enable();
+    if (!mounted) return;
+    setState(() => _notify = ok);
+    if (ok) {
+      await PrayerNotifications.reschedule(_days, place: _place);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Reminder ${PrayerNotifications.leadMinutes} minutes before each prayer',
+              'Peringatan ${PrayerNotifications.leadMinutes} minit sebelum waktu solat',
+            ),
+          ),
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Notifications not allowed. Allow them in the phone Settings.',
+              'Kebenaran notifikasi tidak diberi. Benarkan di Tetapan telefon.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -177,6 +221,18 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
         ),
         actions: [
+          if (_zone != null)
+            IconButton(
+              tooltip: _notify
+                  ? tr('Turn reminders off', 'Matikan peringatan')
+                  : tr('Turn reminders on', 'Hidupkan peringatan'),
+              onPressed: _toggleNotify,
+              icon: Icon(
+                _notify
+                    ? Icons.notifications_active
+                    : Icons.notifications_off_outlined,
+              ),
+            ),
           if (_zone != null)
             IconButton(
               tooltip: tr('Refresh', 'Muat semula'),
