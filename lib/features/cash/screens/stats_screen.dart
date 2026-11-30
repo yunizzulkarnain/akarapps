@@ -92,9 +92,10 @@ class _StatsScreenState extends State<StatsScreen> {
       ),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
-          : ValueListenableBuilder(
-              valueListenable: book.changes,
-              builder: (context, _, _) => _body(book),
+          : ListenableBuilder(
+              // Data changes and the eye button redraw only this list.
+              listenable: Listenable.merge([book.changes, AmountMask.hidden]),
+              builder: (context, _) => _body(book),
             ),
     );
   }
@@ -302,9 +303,9 @@ class CategoryStatsScreen extends StatelessWidget {
           if (book == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          return ValueListenableBuilder(
-            valueListenable: book.changes,
-            builder: (context, _, _) => _body(context, book),
+          return ListenableBuilder(
+            listenable: Listenable.merge([book.changes, AmountMask.hidden]),
+            builder: (context, _) => _body(context, book),
           );
         },
       ),

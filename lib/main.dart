@@ -68,10 +68,10 @@ class _AkarAppsState extends State<AkarApps> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild everything when the language changes or amounts are
-    // hidden/shown: both change text on every screen.
+    // Rebuild everything when the language changes. (The eye button only
+    // redraws the AkarCash screens that show amounts, which is much faster.)
     return ListenableBuilder(
-      listenable: Listenable.merge([Lang.current, AmountMask.hidden]),
+      listenable: Lang.current,
       builder: (context, _) => _app(),
     );
   }

@@ -138,9 +138,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       body: book == null
           ? const Center(child: CircularProgressIndicator())
           // Redraw after any save: here, from the widget, or from sync.
-          : ValueListenableBuilder(
-              valueListenable: book.changes,
-              builder: (context, _, _) => _body(book),
+          : ListenableBuilder(
+              // Data changes and the eye button redraw only this list.
+              listenable: Listenable.merge([book.changes, AmountMask.hidden]),
+              builder: (context, _) => _body(book),
             ),
     );
   }

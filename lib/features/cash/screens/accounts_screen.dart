@@ -125,7 +125,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
       ),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
-          : _list(book),
+          : ListenableBuilder(
+              listenable: Listenable.merge([book.changes, AmountMask.hidden]),
+              builder: (context, _) => _list(book),
+            ),
     );
   }
 
