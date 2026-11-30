@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.akarapps.hub"
-    compileSdk = flutter.compileSdkVersion
+    // 37: flutter_local_notifications (prayer reminders) and androidx.core
+    // 1.19 need it. Only the SDK we compile against; targetSdk is unchanged.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
