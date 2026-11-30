@@ -53,9 +53,22 @@ class _AkarAppsState extends State<AkarApps> {
   void _openModule(String? id) =>
       _openFromWidget(id == null ? null : Uri(host: id));
 
+  // The same link can arrive twice (on launch and on resume, or from the
+  // widget and the notification check). Opening it again would close the
+  // screen the user is typing in, so repeats within a few seconds are ignored.
+  String? _lastLink;
+  DateTime _lastLinkAt = DateTime(2000);
+
   void _openFromWidget(Uri? uri) {
     final module = moduleById(uri?.host);
     if (uri == null || module == null) return;
+    final now = DateTime.now();
+    if (uri.toString() == _lastLink &&
+        now.difference(_lastLinkAt) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastLink = uri.toString();
+    _lastLinkAt = now;
     final nav = _nav.currentState;
     if (nav == null) return;
     // Start from the AkarApps home, then open the module (and the deeper

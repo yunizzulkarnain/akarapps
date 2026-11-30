@@ -115,22 +115,34 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
         tr('Choose a different "To" account', 'Pilih akaun lain untuk "Ke"'),
       );
     }
-    await book.putEntry(
-      CashEntry(
-        id: _id, // same id = replace when editing
-        type: _type,
-        amountSen: sen,
-        accountId: _accountId!,
-        toAccountId: isTransfer ? _toAccountId : null,
-        categoryId: isTransfer ? null : _categoryId,
-        sub: isTransfer ? '' : _sub,
-        note: _note.text.trim(),
-        description: _desc.text.trim(),
-        files: _files,
-        time: _time,
+    try {
+      await book.putEntry(
+        CashEntry(
+          id: _id, // same id = replace when editing
+          type: _type,
+          amountSen: sen,
+          accountId: _accountId!,
+          toAccountId: isTransfer ? _toAccountId : null,
+          categoryId: isTransfer ? null : _categoryId,
+          sub: isTransfer ? '' : _sub,
+          note: _note.text.trim(),
+          description: _desc.text.trim(),
+          files: _files,
+          time: _time,
+        ),
+      );
+    } catch (e) {
+      return _snack('${tr('Could not save', 'Tidak dapat simpan')}: $e');
+    }
+    if (!mounted) return;
+    // Confirm on the screen we go back to (the list).
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr('Saved', 'Disimpan')),
+        duration: const Duration(seconds: 2),
       ),
     );
-    if (mounted) Navigator.pop(context, true);
+    Navigator.pop(context, true);
   }
 
   Future<void> _delete() async {
