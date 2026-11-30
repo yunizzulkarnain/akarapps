@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -187,23 +189,45 @@ class CashCloud {
     return null;
   }
 
-  /// Start syncing a few seconds after the last change (so ten quick
-  /// edits make one sync, not ten).
-  void syncSoon(CashBook book) {
+  /// Start syncing shortly after the last change (so a burst of quick
+  /// edits makes one sync, not many).
+  void syncSoon(CashBook book, [Duration wait = const Duration(seconds: 1)]) {
     _timer?.cancel();
-    _timer = Timer(const Duration(seconds: 4), () => syncNow(book));
+    _timer = Timer(wait, () => syncNow(book));
   }
 
-  /// Watches the book: every local change schedules a sync.
+  CashBook? _attached;
+  int _failures = 0; // in a row, for the retry wait
+
+  /// Turns on automatic sync for [book]. Safe to call more than once.
+  /// - every local change: sync about a second later;
+  /// - app goes to the background: sync right away (Android allows a few
+  ///   seconds), so a quick add from the widget still reaches the cloud;
+  /// - app comes back: sync if anything is still waiting;
+  /// - no internet: retry after 30 s, 1, 2, then every 5 minutes.
   void attach(CashBook book) {
     book.onLocalChange = () => syncSoon(book);
+    if (_attached != null) return;
+    _attached = book;
+    WidgetsBinding.instance.addObserver(_LifecycleSync(this, book));
   }
+
+  bool _hasWaiting(CashBook book) =>
+      book.pending.isNotEmpty ||
+      book.pendingUploads.isNotEmpty ||
+      book.pendingDeletes.isNotEmpty;
 
   Future<void> syncNow(CashBook book) async {
     await load();
-    if (!CloudConfig.ready || !loggedIn || _cipher == null || _syncing) return;
+    if (!CloudConfig.ready || !loggedIn || _cipher == null) return;
+    if (_syncing) {
+      // A change arrived during a sync: run again once this one ends.
+      syncSoon(book, const Duration(seconds: 2));
+      return;
+    }
     _syncing = true;
     status.value = 'Sync...';
+    var failed = false;
     try {
       final (got, sent) = await CashSync(book, api, _cipher!).run();
       final t = DateTime.now();
@@ -215,15 +239,45 @@ class CashCloud {
         await signOut();
         status.value = tr('Please sign in again', 'Sila log masuk semula');
       } else {
+        failed = true;
         status.value = '${tr('Sync failed', 'Sync gagal')}: ${e.message}';
       }
     } catch (e) {
+      failed = true;
       status.value = tr(
         'Sync failed (no internet?)',
         'Sync gagal (tiada internet?)',
       );
     } finally {
       _syncing = false;
+    }
+    // Still something to send (offline, or changed meanwhile): try again.
+    if (_hasWaiting(book) && loggedIn) {
+      _failures = failed ? _failures + 1 : 0;
+      const waits = [30, 60, 120, 300];
+      final secs = failed
+          ? waits[(_failures - 1).clamp(0, waits.length - 1)]
+          : 2;
+      syncSoon(book, Duration(seconds: secs));
+    } else {
+      _failures = 0;
+    }
+  }
+}
+
+/// Syncs when the app is left (paused) or opened again (resumed).
+class _LifecycleSync with WidgetsBindingObserver {
+  final CashCloud cloud;
+  final CashBook book;
+  _LifecycleSync(this.cloud, this.book);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.resumed) {
+      if (cloud._hasWaiting(book) || state == AppLifecycleState.resumed) {
+        cloud.syncNow(book);
+      }
     }
   }
 }

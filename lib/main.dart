@@ -7,7 +7,9 @@ import 'app/lang.dart';
 import 'app/home_screen.dart';
 import 'app/modules.dart';
 import 'features/solat/services/prayer_notifications.dart';
+import 'features/cash/cloud/cash_cloud.dart';
 import 'features/cash/logic/amount_mask.dart';
+import 'features/cash/services/cash_book.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +18,9 @@ Future<void> main() async {
   // Background work for all modules (Android only); no need to wait.
   if (!kIsWeb) registerDailyJobs();
   runApp(const AkarApps());
+  // AkarCash auto-sync on from the start (not only once its screen opens),
+  // so a quick add from the home screen widget reaches the cloud too.
+  CashBook.open().then(CashCloud.instance.attach).catchError((_) {});
 }
 
 /// Old-wood brown from the logo, used to colour the whole app.
