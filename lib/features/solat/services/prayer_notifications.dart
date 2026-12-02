@@ -135,6 +135,37 @@ class PrayerNotifications {
     }
   }
 
+  /// Shows a sample reminder 1 minute from now, scheduled the same way as
+  /// real ones, so the user can check sound, permission and timing.
+  /// Returns false if notifications are not allowed.
+  static Future<bool> sendTest({String? place}) async {
+    if (!await enable()) return false; // also turns reminders on
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
+    final at = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1));
+    await _plugin.zonedSchedule(
+      id: 1, // fixed id, never clashes with real ones (those are 9 digits)
+      scheduledDate: at,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          tr('Prayer reminders', 'Peringatan solat'),
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+      title: tr('Test reminder', 'Ujian peringatan'),
+      body: tr(
+        '${place == null ? '' : '$place · '}This is how a reminder looks.',
+        '${place == null ? '' : '$place · '}Beginilah rupa peringatan.',
+      ),
+      payload: 'solat',
+    );
+    return true;
+  }
+
   /// The reminders to schedule: [leadMinutes] before each prayer, from now,
   /// for at most [daysAhead] days.
   static List<PlannedReminder> plan(List<PrayerDay> days, DateTime now) {

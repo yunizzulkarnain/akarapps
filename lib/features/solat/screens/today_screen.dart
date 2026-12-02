@@ -159,6 +159,32 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
+  /// Menu > Test reminder: a sample notification 1 minute from now.
+  Future<void> _sendTestReminder() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await PrayerNotifications.sendTest(place: _place);
+    if (!mounted) return;
+    if (ok && !_notify) {
+      setState(() => _notify = true);
+      await PrayerNotifications.reschedule(_days, place: _place);
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? tr(
+                  'Test reminder in 1 minute. You can close the app.',
+                  'Ujian peringatan dalam 1 minit. Boleh tutup app.',
+                )
+              : tr(
+                  'Notifications not allowed. Allow them in the phone Settings.',
+                  'Kebenaran notifikasi tidak diberi. Benarkan di Tetapan telefon.',
+                ),
+        ),
+      ),
+    );
+  }
+
   /// Bell button: turn reminders on (asks permission) or off.
   Future<void> _toggleNotify() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -238,6 +264,20 @@ class _TodayScreenState extends State<TodayScreen> {
               tooltip: tr('Refresh', 'Muat semula'),
               onPressed: _loading ? null : () => _load(force: true),
               icon: const Icon(Icons.refresh),
+            ),
+          if (_zone != null)
+            PopupMenuButton<String>(
+              onSelected: (v) {
+                if (v == 'test') _sendTestReminder();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'test',
+                  child: Text(
+                    tr('Test reminder (in 1 min)', 'Uji peringatan (1 minit)'),
+                  ),
+                ),
+              ],
             ),
         ],
       ),
