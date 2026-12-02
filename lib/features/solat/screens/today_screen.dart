@@ -162,7 +162,14 @@ class _TodayScreenState extends State<TodayScreen> {
   /// Menu > Test reminder: a sample notification 1 minute from now.
   Future<void> _sendTestReminder() async {
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await PrayerNotifications.sendTest(place: _place);
+    bool ok;
+    try {
+      ok = await PrayerNotifications.sendTest(place: _place);
+    } catch (e) {
+      // Show the real error so a failing setup is visible, not silent.
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      return;
+    }
     if (!mounted) return;
     if (ok && !_notify) {
       setState(() => _notify = true);
@@ -196,7 +203,13 @@ class _TodayScreenState extends State<TodayScreen> {
       );
       return;
     }
-    final ok = await PrayerNotifications.enable();
+    bool ok;
+    try {
+      ok = await PrayerNotifications.enable();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      return;
+    }
     if (!mounted) return;
     setState(() => _notify = ok);
     if (ok) {
