@@ -1,6 +1,10 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
+// latest_all includes alias names such as Asia/Kuala_Lumpur (the smaller
+// "latest" set does not, which made every reminder fail).
+import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../app/lang.dart';
@@ -34,9 +38,7 @@ class PrayerNotifications {
   /// taps a reminder while the app is running. Safe to call more than once.
   static Future<void> init({void Function(String? payload)? onTap}) async {
     if (_ready) return;
-    tzdata.initializeTimeZones();
-    // Prayer times are Malaysia time, so schedule in Malaysia time.
-    tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
+    setupTimeZone();
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@drawable/ic_notification'),
@@ -44,6 +46,31 @@ class PrayerNotifications {
       onDidReceiveNotificationResponse: (r) => onTap?.call(r.payload),
     );
     _ready = true;
+  }
+
+  /// How every reminder looks: AkarApps logo as the big picture on the left,
+  /// the small inverted-A badge, wood-brown accent, and it pops up on screen
+  /// (high importance). Normal notification sound, no azan.
+  static NotificationDetails _details() => NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channelId,
+      tr('Prayer reminders', 'Peringatan solat'),
+      channelDescription: tr(
+        '$leadMinutes minutes before prayer time',
+        '$leadMinutes minit sebelum waktu solat',
+      ),
+      importance: Importance.high,
+      priority: Priority.high,
+      largeIcon: const DrawableResourceAndroidBitmap('notification_large'),
+      color: const Color(0xFF7A4A24),
+    ),
+  );
+
+  /// Prayer times are Malaysia time, so reminders are scheduled in Malaysia
+  /// time. Public so a test can check it works.
+  static void setupTimeZone() {
+    tzdata.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation('Asia/Kuala_Lumpur'));
   }
 
   /// Payload of the reminder that opened the app, if any.
@@ -94,18 +121,7 @@ class PrayerNotifications {
       await Lang.load(); // the background job starts without the app's language
       await _plugin.cancelAllPendingNotifications();
       final exact = await _android?.canScheduleExactNotifications() ?? false;
-      final details = NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          tr('Prayer reminders', 'Peringatan solat'),
-          channelDescription: tr(
-            '$leadMinutes minutes before prayer time',
-            '$leadMinutes minit sebelum waktu solat',
-          ),
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-      );
+      final details = _details();
       for (final r in plan(days, DateTime.now())) {
         await _plugin.zonedSchedule(
           id: r.id,
@@ -141,14 +157,7 @@ class PrayerNotifications {
   /// Turns reminders on if needed.
   static Future<String> sendTest({String? place}) async {
     final allowed = await enable();
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        tr('Prayer reminders', 'Peringatan solat'),
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-    );
+    final details = _details();
     final where = place == null ? '' : '$place · ';
 
     // 1. Right now.

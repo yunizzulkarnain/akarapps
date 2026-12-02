@@ -5,4 +5,4 @@
   otherwise notifications silently fail to show.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_notification,@drawable/widget_*,@layout/*_widget*" />
+    tools:keep="@drawable/ic_notification,@drawable/notification_large,@drawable/widget_*,@layout/*_widget*" />

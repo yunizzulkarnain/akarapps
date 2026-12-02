@@ -1,6 +1,7 @@
 import 'package:akarapps/features/solat/models/prayer_day.dart';
 import 'package:akarapps/features/solat/services/prayer_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 PrayerDay day(int m, int d) => PrayerDay.fromJson({
   'date':
@@ -44,5 +45,14 @@ void main() {
     expect(r.map((x) => x.id).toSet().length, r.length);
     expect(r.every((x) => x.id < 2147483647), isTrue);
     expect(r.first.id, 202611280); // 28 Nov 2026, Subuh
+  });
+
+  test('Malaysia time zone loads (it once failed on the phone)', () {
+    PrayerNotifications.setupTimeZone();
+    expect(tz.local.name, 'Asia/Kuala_Lumpur');
+    expect(
+      tz.TZDateTime.now(tz.local).timeZoneOffset,
+      const Duration(hours: 8),
+    );
   });
 }
