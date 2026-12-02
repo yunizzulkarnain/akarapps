@@ -135,35 +135,69 @@ class PrayerNotifications {
     }
   }
 
-  /// Shows a sample reminder 1 minute from now, scheduled the same way as
-  /// real ones, so the user can check sound, permission and timing.
-  /// Returns false if notifications are not allowed.
-  static Future<bool> sendTest({String? place}) async {
-    if (!await enable()) return false; // also turns reminders on
-    final exact = await _android?.canScheduleExactNotifications() ?? false;
-    final at = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1));
-    await _plugin.zonedSchedule(
-      id: 1, // fixed id, never clashes with real ones (those are 9 digits)
-      scheduledDate: at,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          tr('Prayer reminders', 'Peringatan solat'),
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
+  /// Test from the Solat menu. Shows a reminder NOW (checks that the phone
+  /// can display it) and schedules a second one in 1 minute (checks that
+  /// scheduling works). Returns a short status report for the screen.
+  /// Turns reminders on if needed.
+  static Future<String> sendTest({String? place}) async {
+    final allowed = await enable();
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _channelId,
+        tr('Prayer reminders', 'Peringatan solat'),
+        importance: Importance.high,
+        priority: Priority.high,
       ),
+    );
+    final where = place == null ? '' : '$place · ';
+
+    // 1. Right now.
+    await _plugin.show(
+      id: 1, // fixed ids 1 and 2 never clash with real ones (9 digits)
+      title: tr('Test reminder (now)', 'Ujian peringatan (sekarang)'),
+      body: tr(
+        '${where}This is how a reminder looks.',
+        '${where}Beginilah rupa peringatan.',
+      ),
+      notificationDetails: details,
+      payload: 'solat',
+    );
+
+    // 2. In 1 minute, scheduled like the real reminders.
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
+    await _plugin.zonedSchedule(
+      id: 2,
+      scheduledDate: tz.TZDateTime.now(tz.local)
+          .add(const Duration(minutes: 1)),
+      notificationDetails: details,
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
-      title: tr('Test reminder', 'Ujian peringatan'),
-      body: tr(
-        '${place == null ? '' : '$place · '}This is how a reminder looks.',
-        '${place == null ? '' : '$place · '}Beginilah rupa peringatan.',
-      ),
+      title: tr('Test reminder (scheduled)', 'Ujian peringatan (dijadualkan)'),
+      body: tr('${where}Scheduling works.', '${where}Penjadualan berfungsi.'),
       payload: 'solat',
     );
-    return true;
+
+    // 3. What Android allows, to help find the problem if nothing shows.
+    final enabled = await _android?.areNotificationsEnabled();
+    final pending = (await _plugin.pendingNotificationRequests()).length;
+    String yn(bool? v) =>
+        v == null ? '?' : (v ? tr('yes', 'ya') : tr('NO', 'TIDAK'));
+    return [
+      tr(
+        'Permission asked: ${yn(allowed)}',
+        'Kebenaran diminta: ${yn(allowed)}',
+      ),
+      tr(
+        'Notifications allowed: ${yn(enabled)}',
+        'Notifikasi dibenarkan: ${yn(enabled)}',
+      ),
+      tr(
+        'Exact alarms allowed: ${yn(exact)}',
+        'Penggera tepat dibenarkan: ${yn(exact)}',
+      ),
+      tr('Reminders scheduled: $pending', 'Peringatan dijadualkan: $pending'),
+    ].join('\n');
   }
 
   /// The reminders to schedule: [leadMinutes] before each prayer, from now,

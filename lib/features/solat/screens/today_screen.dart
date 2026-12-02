@@ -159,35 +159,32 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
-  /// Menu > Test reminder: a sample notification 1 minute from now.
+  /// Menu > Test reminder: one notification now, one in 1 minute, and a
+  /// short report of what Android allows.
   Future<void> _sendTestReminder() async {
-    final messenger = ScaffoldMessenger.of(context);
-    bool ok;
+    String report;
     try {
-      ok = await PrayerNotifications.sendTest(place: _place);
+      report = await PrayerNotifications.sendTest(place: _place);
+      if (mounted && !_notify && await PrayerNotifications.isEnabled()) {
+        setState(() => _notify = true);
+        await PrayerNotifications.reschedule(_days, place: _place);
+        report += '\n${tr('(Reminders turned on)', '(Peringatan dihidupkan)')}';
+      }
     } catch (e) {
-      // Show the real error so a failing setup is visible, not silent.
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
-      return;
+      report = 'Error: $e'; // show the real error, never fail silently
     }
     if (!mounted) return;
-    if (ok && !_notify) {
-      setState(() => _notify = true);
-      await PrayerNotifications.reschedule(_days, place: _place);
-    }
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? tr(
-                  'Test reminder in 1 minute. You can close the app.',
-                  'Ujian peringatan dalam 1 minit. Boleh tutup app.',
-                )
-              : tr(
-                  'Notifications not allowed. Allow them in the phone Settings.',
-                  'Kebenaran notifikasi tidak diberi. Benarkan di Tetapan telefon.',
-                ),
-        ),
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Test reminder', 'Ujian peringatan')),
+        content: Text(report),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
       ),
     );
   }
@@ -286,9 +283,7 @@ class _TodayScreenState extends State<TodayScreen> {
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'test',
-                  child: Text(
-                    tr('Test reminder (in 1 min)', 'Uji peringatan (1 minit)'),
-                  ),
+                  child: Text(tr('Test reminder', 'Uji peringatan')),
                 ),
               ],
             ),
