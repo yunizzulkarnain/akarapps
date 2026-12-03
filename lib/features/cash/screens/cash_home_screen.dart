@@ -106,7 +106,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                   tr('Import from Money Manager', 'Import dari Money Manager'),
                 ),
               ),
-              PopupMenuItem(value: 'bills', child: Text(tr('Bills', 'Bil'))),
+              PopupMenuItem(
+                value: 'bills',
+                child: Text(tr('Monthly payments', 'Bayaran bulanan')),
+              ),
               PopupMenuItem(
                 value: 'about',
                 child: Text(tr('About', 'Tentang')),
@@ -277,8 +280,8 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           ),
           title: Text(
             tr(
-              'Bills: $paid of ${list.length} paid',
-              'Bil: $paid daripada ${list.length} dibayar',
+              'Monthly payments: $paid of ${list.length} paid',
+              'Bayaran bulanan: $paid daripada ${list.length} dibayar',
             ),
           ),
           subtitle: overdue > 0

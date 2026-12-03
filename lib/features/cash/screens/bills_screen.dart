@@ -38,17 +38,17 @@ class _BillsScreenState extends State<BillsScreen> {
     final book = _book;
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Bills', 'Bil')),
+        title: Text(tr('Monthly payments', 'Bayaran bulanan')),
         actions: [
           IconButton(
-            tooltip: tr('Find bills in my history', 'Cari bil dalam sejarah'),
+            tooltip: tr('Find them in my history', 'Cari dalam sejarah'),
             icon: const Icon(Icons.auto_awesome),
             onPressed: book == null ? null : () => _suggest(book),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        tooltip: tr('New bill', 'Bil baru'),
+        tooltip: tr('New monthly payment', 'Bayaran bulanan baru'),
         onPressed: book == null ? null : () => _edit(book, null),
         child: const Icon(Icons.add),
       ),
@@ -98,9 +98,11 @@ class _BillsScreenState extends State<BillsScreen> {
               children: [
                 Text(
                   tr(
-                    'No bills yet. Add them with +, or let the app find '
+                    'No monthly payments yet: bills, loans, groceries, any '
+                        'category. Add them with +, or let the app find '
                         'payments that repeat every month.',
-                    'Belum ada bil. Tambah dengan +, atau biar app cari '
+                    'Belum ada bayaran bulanan: bil, pinjaman, barang dapur, '
+                        'apa-apa kategori. Tambah dengan +, atau biar app cari '
                         'bayaran yang berulang setiap bulan.',
                   ),
                   textAlign: TextAlign.center,
@@ -110,7 +112,7 @@ class _BillsScreenState extends State<BillsScreen> {
                   onPressed: () => _suggest(book),
                   icon: const Icon(Icons.auto_awesome),
                   label: Text(
-                    tr('Find bills in my history', 'Cari bil dalam sejarah'),
+                    tr('Find them in my history', 'Cari dalam sejarah'),
                   ),
                 ),
               ],
@@ -230,7 +232,7 @@ class _BillsScreenState extends State<BillsScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, setD) => AlertDialog(
-          title: Text(tr('Bills found', 'Bil dijumpai')),
+          title: Text(tr('Monthly payments found', 'Bayaran bulanan dijumpai')),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView(
@@ -379,8 +381,8 @@ class _BillFormState extends State<_BillForm> {
           children: [
             Text(
               widget.bill == null
-                  ? tr('New bill', 'Bil baru')
-                  : tr('Edit bill', 'Ubah bil'),
+                  ? tr('New monthly payment', 'Bayaran bulanan baru')
+                  : tr('Edit monthly payment', 'Ubah bayaran bulanan'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             TextField(
