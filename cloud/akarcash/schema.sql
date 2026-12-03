@@ -31,3 +31,16 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT NOT NULL,
   PRIMARY KEY (user, key)
 );
+
+-- Crash reports sent by the app (Android crashes, ANRs, Flutter errors).
+CREATE TABLE IF NOT EXISTS crashes (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  user     TEXT    NOT NULL,
+  time     INTEGER NOT NULL,           -- when it happened on the phone (ms)
+  kind     TEXT    NOT NULL,           -- java, native, anr, flutter, ...
+  version  TEXT,
+  device   TEXT,
+  text     TEXT    NOT NULL,           -- error + stack trace + breadcrumbs
+  received INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crashes_received ON crashes (received);

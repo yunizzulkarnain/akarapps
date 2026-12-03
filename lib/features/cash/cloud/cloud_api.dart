@@ -49,6 +49,10 @@ class CloudApi {
 
   Future<void> logout() => _send('POST', '/auth/logout');
 
+  /// Crash reports (lib/app/crash_report.dart).
+  Future<void> sendCrashes(List<Map<String, dynamic>> reports) =>
+      _send('POST', '/crash', {'reports': reports});
+
   Future<void> push(List<Map<String, dynamic>> items) =>
       _send('POST', '/sync/push', {'items': items});
 

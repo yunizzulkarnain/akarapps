@@ -7,6 +7,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/background.dart';
+import 'app/crash_report.dart';
 import 'app/lang.dart';
 import 'app/home_screen.dart';
 import 'app/modules.dart';
@@ -26,26 +27,29 @@ Future<void> main() async {
   // AkarCash auto-sync on from the start (not only once its screen opens),
   // so a quick add from the home screen widget reaches the cloud too.
   CashBook.open().then(CashCloud.instance.attach).catchError((_) {});
+  // Send crash reports saved last time (needs AkarCash sign-in).
+  if (!kIsWeb) CrashReport.upload();
 }
 
 /// Crash reports to Firebase Crashlytics (Android only). Never blocks start.
 Future<void> _startCrashReports() async {
   try {
     await Firebase.initializeApp();
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (e, s) {
+  } catch (_) {}
+  // Our own reports too (lib/app/crash_report.dart), even if Firebase failed.
+  FlutterError.onError = (d) {
+    CrashReport.record(d.exception, d.stack);
+    try {
+      FirebaseCrashlytics.instance.recordFlutterFatalError(d);
+    } catch (_) {}
+  };
+  PlatformDispatcher.instance.onError = (e, s) {
+    CrashReport.record(e, s);
+    try {
       FirebaseCrashlytics.instance.recordError(e, s, fatal: true);
-      return true;
-    };
-  } catch (_) {}
-}
-
-/// Breadcrumb shown with the next crash report.
-void crashLog(String msg) {
-  if (kIsWeb) return;
-  try {
-    FirebaseCrashlytics.instance.log(msg);
-  } catch (_) {}
+    } catch (_) {}
+    return true;
+  };
 }
 
 /// Old-wood brown from the logo, used to colour the whole app.
@@ -90,7 +94,7 @@ class _AkarAppsState extends State<AkarApps> {
   DateTime _lastLinkAt = DateTime(2000);
 
   void _openFromWidget(Uri? uri) {
-    crashLog('widget link $uri');
+    CrashReport.log('widget link $uri');
     final module = moduleById(uri?.host);
     if (uri == null || module == null) return;
     final now = DateTime.now();

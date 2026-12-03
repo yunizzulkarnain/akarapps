@@ -56,6 +56,31 @@ async function route(request, env) {
     return json({ ok: true });
   }
 
+  // Crash reports from the app (our own small Crashlytics).
+  if (path === '/crash' && method === 'POST') {
+    const body = await request.json();
+    const reports = Array.isArray(body.reports) ? body.reports.slice(0, 30) : [];
+    const now = Date.now();
+    const stmt = env.DB.prepare(
+      'INSERT INTO crashes (user, time, kind, version, device, text, received) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    const batch = reports
+      .filter((r) => r && typeof r.text === 'string')
+      .map((r) => stmt.bind(
+        user,
+        Number.isInteger(r.time) ? r.time : now,
+        String(r.kind || 'unknown').slice(0, 40),
+        String(r.version || '').slice(0, 40),
+        String(r.device || '').slice(0, 100),
+        r.text.slice(0, 30000),
+        now,
+      ));
+    // Keep 90 days.
+    batch.push(env.DB.prepare('DELETE FROM crashes WHERE received < ?').bind(now - 90 * 86400000));
+    await env.DB.batch(batch);
+    return json({ ok: true, saved: batch.length - 1 });
+  }
+
   if (path === '/sync/push' && method === 'POST') {
     const body = await request.json();
     const items = Array.isArray(body.items) ? body.items : [];
