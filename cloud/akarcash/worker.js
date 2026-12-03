@@ -71,7 +71,7 @@ async function route(request, env) {
     );
     const batch = [];
     for (const it of items) {
-      if (!['account', 'category', 'entry'].includes(it.kind)) throw new HttpError(400, 'bad kind');
+      if (!['account', 'category', 'entry', 'bill'].includes(it.kind)) throw new HttpError(400, 'bad kind');
       if (typeof it.id !== 'string' || !Number.isInteger(it.updated) || typeof it.data !== 'string') {
         throw new HttpError(400, 'bad item');
       }

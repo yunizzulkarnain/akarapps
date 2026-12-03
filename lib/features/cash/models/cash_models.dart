@@ -155,6 +155,9 @@ class CashEntry {
   /// Receipt files (photos, PDF...) by file name, kept in the app's
   /// "receipts" folder. Cloud upload of the files themselves comes later.
   final List<String> files;
+
+  /// Set when this entry pays a monthly bill (see [CashBill]).
+  final String? billId;
   final DateTime time;
   final int updatedAt;
   final bool deleted;
@@ -170,6 +173,7 @@ class CashEntry {
     this.note = '',
     this.description = '',
     this.files = const [],
+    this.billId,
     required this.time,
     int? updatedAt,
     this.deleted = false,
@@ -191,6 +195,7 @@ class CashEntry {
     note: note,
     description: description,
     files: files,
+    billId: billId,
     time: time,
     deleted: true,
   );
@@ -206,6 +211,7 @@ class CashEntry {
     if (note.isNotEmpty) 'note': note,
     if (description.isNotEmpty) 'desc': description,
     if (files.isNotEmpty) 'files': files,
+    if (billId != null) 'bill': billId,
     'time': time.toIso8601String(),
     'updated': updatedAt,
     if (deleted) 'deleted': true,
@@ -222,7 +228,86 @@ class CashEntry {
     note: (j['note'] as String?) ?? '',
     description: (j['desc'] as String?) ?? '',
     files: ((j['files'] as List?) ?? const []).cast<String>(),
+    billId: j['bill'] as String?,
     time: DateTime.parse(j['time'] as String),
+    updatedAt: (j['updated'] as int?) ?? 0,
+    deleted: (j['deleted'] as bool?) ?? false,
+  );
+}
+
+/// A bill paid every month (electricity, internet, car loan...).
+/// A month counts it as paid when an entry in that month pays it: either
+/// linked to it ([CashEntry.billId]) or, if the bill has a subcategory, an
+/// expense with the same category and subcategory.
+class CashBill {
+  final String id;
+  final String name; // e.g. "TNB"
+  final String categoryId;
+  final String sub; // '' = any subcategory (then only linked entries count)
+  final int amountSen; // usual amount; 0 = varies
+  final int dueDay; // 1..31 (31 = last day of shorter months)
+  final String? accountId; // usual account to pay from
+  final int order;
+  final int updatedAt;
+  final bool deleted;
+
+  CashBill({
+    String? id,
+    required this.name,
+    required this.categoryId,
+    this.sub = '',
+    this.amountSen = 0,
+    this.dueDay = 1,
+    this.accountId,
+    this.order = 0,
+    int? updatedAt,
+    this.deleted = false,
+  }) : id = id ?? newCashId(),
+       updatedAt = updatedAt ?? _now();
+
+  CashBill copyWith({
+    String? name,
+    String? categoryId,
+    String? sub,
+    int? amountSen,
+    int? dueDay,
+    String? accountId,
+    int? order,
+    bool? deleted,
+  }) => CashBill(
+    id: id,
+    name: name ?? this.name,
+    categoryId: categoryId ?? this.categoryId,
+    sub: sub ?? this.sub,
+    amountSen: amountSen ?? this.amountSen,
+    dueDay: dueDay ?? this.dueDay,
+    accountId: accountId ?? this.accountId,
+    order: order ?? this.order,
+    deleted: deleted ?? this.deleted,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'cat': categoryId,
+    if (sub.isNotEmpty) 'sub': sub,
+    'sen': amountSen,
+    'due': dueDay,
+    if (accountId != null) 'acc': accountId,
+    'order': order,
+    'updated': updatedAt,
+    if (deleted) 'deleted': true,
+  };
+
+  factory CashBill.fromJson(Map<String, dynamic> j) => CashBill(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    categoryId: j['cat'] as String,
+    sub: (j['sub'] as String?) ?? '',
+    amountSen: (j['sen'] as int?) ?? 0,
+    dueDay: (j['due'] as int?) ?? 1,
+    accountId: j['acc'] as String?,
+    order: (j['order'] as int?) ?? 0,
     updatedAt: (j['updated'] as int?) ?? 0,
     deleted: (j['deleted'] as bool?) ?? false,
   );

@@ -41,6 +41,9 @@ class CashBook {
   /// Called after every local change (used to start a sync soon).
   void Function()? onLocalChange;
 
+  /// Monthly bills (see CashBill), deleted ones included.
+  final List<CashBill> _bills;
+
   CashBook._(
     this._file,
     this._accounts,
@@ -50,9 +53,11 @@ class CashBook {
     Set<String>? pending,
     Set<String>? pendingUploads,
     Set<String>? pendingDeletes,
+    List<CashBill>? bills,
     this.syncSeq = 0,
     this.lastSyncAt = 0,
-  }) : pending = pending ?? {},
+  }) : _bills = bills ?? [],
+       pending = pending ?? {},
        pendingUploads = pendingUploads ?? {},
        pendingDeletes = pendingDeletes ?? {};
 
@@ -110,6 +115,7 @@ class CashBook {
       list('categories').map(CashCategory.fromJson).toList(),
       list('entries').map(CashEntry.fromJson).toList(),
       j['lastAccount'] as String?,
+      bills: list('bills').map(CashBill.fromJson).toList(),
       pending: ((j['pending'] as List?) ?? const []).cast<String>().toSet(),
       // Older saves had no upload list: upload every receipt once.
       pendingUploads: j.containsKey('pendingUploads')
@@ -136,6 +142,7 @@ class CashBook {
     'lastSyncAt': lastSyncAt,
     'accounts': [for (final a in _accounts) a.toJson()],
     'categories': [for (final c in _categories) c.toJson()],
+    'bills': [for (final b in _bills) b.toJson()],
     'entries': [for (final e in _entries) e.toJson()],
   };
 
@@ -208,6 +215,26 @@ class CashBook {
   Future<void> putCategory(CashCategory c) async {
     _replace(_categories, c, (x) => x.id);
     await _changed('category:${c.id}');
+  }
+
+  /// Live bills, by due day then order.
+  List<CashBill> get bills => _bills.where((b) => !b.deleted).toList()
+    ..sort(
+      (a, b) => a.dueDay != b.dueDay
+          ? a.dueDay.compareTo(b.dueDay)
+          : a.order.compareTo(b.order),
+    );
+
+  CashBill? billById(String? id) {
+    for (final b in _bills) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  Future<void> putBill(CashBill b) async {
+    _replace(_bills, b, (x) => x.id);
+    await _changed('bill:${b.id}');
   }
 
   /// Adds imported data in one go (one save). Items with the same id are
@@ -293,6 +320,7 @@ class CashBook {
       for (final a in _accounts) 'account:${a.id}': a.toJson(),
       for (final c in _categories) 'category:${c.id}': c.toJson(),
       for (final e in _entries) 'entry:${e.id}': e.toJson(),
+      for (final b in _bills) 'bill:${b.id}': b.toJson(),
     };
     return [
       for (final k in pending)
@@ -322,6 +350,13 @@ class CashBook {
           if (old == null || updated > old.updatedAt) {
             _replace(_categories, c, (x) => x.id);
             pending.remove('category:${c.id}');
+          }
+        case 'bill':
+          final b = CashBill.fromJson(json);
+          final old = billById(b.id);
+          if (old == null || updated > old.updatedAt) {
+            _replace(_bills, b, (x) => x.id);
+            pending.remove('bill:${b.id}');
           }
         case 'entry':
           final e = CashEntry.fromJson(json);

@@ -6,7 +6,7 @@
 -- Notes inside "data" are encrypted on the phone before upload.
 CREATE TABLE IF NOT EXISTS items (
   user    TEXT    NOT NULL,           -- Google email of the owner
-  kind    TEXT    NOT NULL,           -- 'account' | 'category' | 'entry'
+  kind    TEXT    NOT NULL,           -- 'account' | 'category' | 'entry' | 'bill'
   id      TEXT    NOT NULL,           -- same id as on the phone
   updated INTEGER NOT NULL,           -- phone's update time (ms); newest wins
   deleted INTEGER NOT NULL DEFAULT 0, -- 1 = deleted (kept so other devices learn it)

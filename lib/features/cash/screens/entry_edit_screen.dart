@@ -20,7 +20,21 @@ import '../services/save_file.dart';
 class EntryEditScreen extends StatefulWidget {
   final CashEntry? entry; // null = new entry
   final String? presetCategoryId;
-  const EntryEditScreen({super.key, this.entry, this.presetCategoryId});
+
+  /// Paying a monthly bill: category, amount, account and note come from it,
+  /// and the entry is linked to the bill (so the bill shows as paid).
+  final CashBill? payBill;
+
+  /// Date for a new entry (default now), e.g. a bill's month.
+  final DateTime? presetTime;
+
+  const EntryEditScreen({
+    super.key,
+    this.entry,
+    this.presetCategoryId,
+    this.payBill,
+    this.presetTime,
+  });
 
   @override
   State<EntryEditScreen> createState() => _EntryEditScreenState();
@@ -40,6 +54,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   String? _categoryId;
   String _sub = '';
   List<String> _files = [];
+  String? _billId; // linked monthly bill, if any
 
   @override
   void initState() {
@@ -62,6 +77,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           _note.text = e.note;
           _desc.text = e.description;
           _files = [...e.files];
+          _billId = e.billId;
         } else {
           final last = book.accountById(book.lastAccountId);
           _accountId = last != null && !last.deleted
@@ -72,10 +88,28 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
             _categoryId = preset.id;
             _type = preset.isIncome ? EntryType.income : EntryType.expense;
           }
+          if (widget.presetTime != null) _time = widget.presetTime!;
+          final bill = widget.payBill;
+          if (bill != null) {
+            _type = EntryType.expense;
+            _billId = bill.id;
+            _categoryId = bill.categoryId;
+            _sub = bill.sub;
+            _note.text = bill.name;
+            if (bill.amountSen > 0) {
+              _amount.text = formatRm(
+                bill.amountSen,
+                withSymbol: false,
+              ).replaceAll(',', '');
+            }
+            final acc = book.accountById(bill.accountId);
+            if (acc != null && !acc.deleted) _accountId = acc.id;
+          }
         }
       });
       // From the widget the category is known: go straight to the amount.
-      if (widget.entry == null && widget.presetCategoryId != null) {
+      if (widget.entry == null &&
+          (widget.presetCategoryId != null || widget.payBill != null)) {
         _amountFocus.requestFocus();
       }
     });
@@ -128,6 +162,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           note: _note.text.trim(),
           description: _desc.text.trim(),
           files: _files,
+          billId: isTransfer ? null : _billId,
           time: _time,
         ),
       );

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
 
+import '../logic/bills.dart';
 import '../logic/cash_summary.dart';
 import '../logic/amount_mask.dart';
 import '../logic/money.dart';
@@ -16,6 +17,7 @@ import 'categories_screen.dart';
 import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
 import 'import_screen.dart';
+import 'bills_screen.dart';
 import 'stats_screen.dart';
 
 const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
@@ -86,6 +88,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                 : _go(switch (v) {
                     'cloud' => const CloudScreen(),
                     'about' => const AboutScreen(),
+                    'bills' => BillsScreen(month: _month),
                     _ => const ImportScreen(),
                   }),
             itemBuilder: (_) => [
@@ -103,6 +106,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                   tr('Import from Money Manager', 'Import dari Money Manager'),
                 ),
               ),
+              PopupMenuItem(value: 'bills', child: Text(tr('Bills', 'Bil'))),
               PopupMenuItem(
                 value: 'about',
                 child: Text(tr('About', 'Tentang')),
@@ -215,6 +219,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             _total(tr('Net', 'Baki'), totals.netSen, null),
           ],
         ),
+        _billsCard(book),
         const Divider(height: 16),
         Expanded(
           child: RefreshIndicator(
@@ -239,6 +244,53 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// "Bills: 5 of 8 paid" for the shown month, with overdue ones in red.
+  /// Hidden until the first bill is added (menu > Bills).
+  Widget _billsCard(CashBook book) {
+    if (book.bills.isEmpty) return const SizedBox.shrink();
+    final list = billsForMonth(
+      book.bills,
+      book.entries,
+      _month,
+      DateTime.now(),
+    );
+    final paid = list.where((s) => s.state == BillState.paid).length;
+    final overdue = list.where((s) => s.state == BillState.overdue).length;
+    final theme = Theme.of(context);
+    final done = paid == list.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          dense: true,
+          leading: Icon(
+            done ? Icons.check_circle : Icons.receipt_long,
+            color: done
+                ? Colors.green
+                : overdue > 0
+                ? expenseColor
+                : theme.colorScheme.primary,
+          ),
+          title: Text(
+            tr(
+              'Bills: $paid of ${list.length} paid',
+              'Bil: $paid daripada ${list.length} dibayar',
+            ),
+          ),
+          subtitle: overdue > 0
+              ? Text(
+                  tr('$overdue overdue', '$overdue lewat'),
+                  style: const TextStyle(color: expenseColor),
+                )
+              : null,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _go(BillsScreen(month: _month)),
+        ),
+      ),
     );
   }
 
