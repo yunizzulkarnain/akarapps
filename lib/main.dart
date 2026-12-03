@@ -1,3 +1,7 @@
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +19,33 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.load();
   await AmountMask.load();
+  if (!kIsWeb) await _startCrashReports();
   // Background work for all modules (Android only); no need to wait.
   if (!kIsWeb) registerDailyJobs();
   runApp(const AkarApps());
   // AkarCash auto-sync on from the start (not only once its screen opens),
   // so a quick add from the home screen widget reaches the cloud too.
   CashBook.open().then(CashCloud.instance.attach).catchError((_) {});
+}
+
+/// Crash reports to Firebase Crashlytics (Android only). Never blocks start.
+Future<void> _startCrashReports() async {
+  try {
+    await Firebase.initializeApp();
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (e, s) {
+      FirebaseCrashlytics.instance.recordError(e, s, fatal: true);
+      return true;
+    };
+  } catch (_) {}
+}
+
+/// Breadcrumb shown with the next crash report.
+void crashLog(String msg) {
+  if (kIsWeb) return;
+  try {
+    FirebaseCrashlytics.instance.log(msg);
+  } catch (_) {}
 }
 
 /// Old-wood brown from the logo, used to colour the whole app.
@@ -65,6 +90,7 @@ class _AkarAppsState extends State<AkarApps> {
   DateTime _lastLinkAt = DateTime(2000);
 
   void _openFromWidget(Uri? uri) {
+    crashLog('widget link $uri');
     final module = moduleById(uri?.host);
     if (uri == null || module == null) return;
     final now = DateTime.now();

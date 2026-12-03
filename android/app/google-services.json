@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "497903218384",
+    "project_id": "akarapps",
+    "storage_bucket": "akarapps.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:497903218384:android:ba478ef809011c3639f8d5",
+        "android_client_info": {
+          "package_name": "com.akarapps.hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaGjYLShGUvo3lCLhIsYyuwYBuwklLgB4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:497903218384:android:ef06eb989fbdfd9139f8d5",
+        "android_client_info": {
+          "package_name": "com.akarapps.solat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaGjYLShGUvo3lCLhIsYyuwYBuwklLgB4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
