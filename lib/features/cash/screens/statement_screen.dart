@@ -12,13 +12,19 @@ import 'entry_edit_screen.dart';
 /// One bank statement checked against AkarCash:
 /// missing lines (add them), amounts that differ, matched lines (merchant
 /// name into the note), and entries the bank does not have.
-/// Returns true when the user finishes (the email is then marked done).
+/// Returns a [StatementRecord] when the user finishes (for History; an
+/// email is then marked done), or null when they leave without finishing.
 class StatementScreen extends StatefulWidget {
-  final InboxItem item;
+  final String from; // shown name: "CIMB Islamic", "Maybank"
+  final String
+  senderKey; // remembers the account: email domain or upload-<bank>
+  final String source; // email / upload
   final Statement statement;
   const StatementScreen({
     super.key,
-    required this.item,
+    required this.from,
+    required this.senderKey,
+    required this.source,
     required this.statement,
   });
 
@@ -32,6 +38,7 @@ class _StatementScreenState extends State<StatementScreen> {
   LineState _tab = LineState.missing;
   final _handled = <String>{}; // statement lines added, skipped or kept
   final _merchant = <String, bool>{}; // matched line -> add merchant to note
+  int _added = 0, _fixed = 0, _notes = 0; // for History
 
   Statement get _st => widget.statement;
 
@@ -40,7 +47,7 @@ class _StatementScreenState extends State<StatementScreen> {
     super.initState();
     CashBook.open().then((book) async {
       var id = await CashInbox.instance.accountFor(
-        widget.item.domain,
+        widget.senderKey,
         _st.accountNo,
       );
       if (book.accountById(id) == null) id = _guessAccount(book);
@@ -55,7 +62,7 @@ class _StatementScreenState extends State<StatementScreen> {
 
   /// "maybank" sender -> an account named MBB / Maybank, and so on.
   String? _guessAccount(CashBook book) {
-    final d = widget.item.domain;
+    final d = '${widget.senderKey} ${_st.bank}'.toLowerCase();
     final names = d.contains('maybank')
         ? ['mbb', 'maybank', 'mae']
         : d.contains('cimb')
@@ -72,7 +79,7 @@ class _StatementScreenState extends State<StatementScreen> {
   Future<void> _setAccount(String id) async {
     setState(() => _accountId = id);
     await CashInbox.instance.saveAccountFor(
-      widget.item.domain,
+      widget.senderKey,
       _st.accountNo,
       id,
     );
@@ -104,12 +111,22 @@ class _StatementScreenState extends State<StatementScreen> {
       context,
       MaterialPageRoute(builder: (_) => EntryEditScreen(draft: draft)),
     );
-    if (saved == true && mounted) setState(() => _handled.add(l.key));
+    if (saved == true && mounted) {
+      setState(() {
+        _handled.add(l.key);
+        _added++;
+      });
+    }
   }
 
   Future<void> _useBankAmount(LineMatch m) async {
     await _book!.putEntry(m.entry!.edited(amountSen: m.line.amountSen.abs()));
-    if (mounted) setState(() => _handled.add(m.line.key));
+    if (mounted) {
+      setState(() {
+        _handled.add(m.line.key);
+        _fixed++;
+      });
+    }
   }
 
   Future<void> _saveNotes(Iterable<LineMatch> matched) async {
@@ -121,6 +138,7 @@ class _StatementScreenState extends State<StatementScreen> {
       await _book!.putEntry(m.entry!.edited(note: note));
       n++;
     }
+    _notes += n;
     if (!mounted) return;
     setState(() {});
     _snack(tr('$n notes updated', '$n nota dikemas kini'));
@@ -155,14 +173,32 @@ class _StatementScreenState extends State<StatementScreen> {
       );
       if (ok != true) return;
     }
-    if (mounted) Navigator.pop(context, true);
+    if (!mounted) return;
+    final acc = _book!.accountById(_accountId);
+    Navigator.pop(
+      context,
+      StatementRecord(
+        checked: DateTime.now(),
+        from: _st.from!,
+        to: _st.to!,
+        bank: _st.bank.isEmpty ? widget.from : _st.bank,
+        accountId: acc?.id ?? '',
+        accountName: acc?.name ?? '',
+        lines: _st.lines.length,
+        added: _added,
+        fixed: _fixed,
+        notes: _notes,
+        balancesOk: _st.balancesAddUp,
+        source: widget.source,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final book = _book;
     final title =
-        '${widget.item.senderName} · '
+        '${widget.from} · '
         '${_st.to == null ? '' : '${_st.to!.month}/${_st.to!.year}'}';
     if (book == null) {
       return Scaffold(

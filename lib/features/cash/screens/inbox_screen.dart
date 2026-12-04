@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 
@@ -52,49 +54,109 @@ class _InboxScreenState extends State<InboxScreen> {
     }
   }
 
-  /// Opens a statement: password (saved per sender), read, then check.
+  /// Opens an emailed statement (or shows an email without a PDF).
   Future<void> _open(InboxItem item) async {
     if (!item.hasPdf) return _showEmail(item);
-    final nav = Navigator.of(context);
     try {
-      await pdfrxFlutterInitialize();
       _snack(tr('Opening statement...', 'Membuka penyata...'));
       final bytes = await _inbox.pdf(item);
-      var pw = await _inbox.password(item.domain);
-      List<String>? rows;
-      while (rows == null) {
-        try {
-          rows = await pdfRows(bytes, password: pw);
-        } on PdfNeedsPassword {
-          if (!mounted) return;
-          pw = await _askPassword(item, wrong: pw != null);
-          if (pw == null) return;
-        }
-      }
-      if (pw != null) await _inbox.savePassword(item.domain, pw);
-      final st = parseStatement(rows);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      if (st.lines.isEmpty) {
-        return _snack(
-          tr(
-            'Could not find transactions in this PDF (layout not known yet).',
-            'Tiada transaksi dijumpai dalam PDF ini (format belum dikenali).',
-          ),
-        );
-      }
-      final done = await nav.push<bool>(
-        MaterialPageRoute(
-          builder: (_) => StatementScreen(item: item, statement: st),
-        ),
+      final r = await _check(
+        bytes,
+        name: item.senderName,
+        key: item.domain,
+        source: 'email',
       );
-      if (done == true) await _finish(item);
+      if (r != null) await _finish(item);
     } catch (e) {
       _snack('${tr('Could not open', 'Tidak dapat buka')}: $e');
     }
   }
 
-  Future<String?> _askPassword(InboxItem item, {required bool wrong}) {
+  /// A PDF from the phone (bank app download, WhatsApp, Drive...).
+  Future<void> _upload() async {
+    try {
+      // Any type: "pdf only" hides files from WhatsApp/Drive on some phones.
+      final picked = await FilePicker.pickFiles(type: FileType.any);
+      if (picked.isEmpty) return;
+      final bytes = await picked.first.xFile.readAsBytes();
+      if (bytes.length < 5 || String.fromCharCodes(bytes.take(4)) != '%PDF') {
+        return _snack(tr('That is not a PDF file.', 'Itu bukan fail PDF.'));
+      }
+      await _check(
+        bytes,
+        name: tr('Uploaded statement', 'Penyata dimuat naik'),
+        key: 'upload',
+        source: 'upload',
+      );
+    } catch (e) {
+      _snack('${tr('Could not open', 'Tidak dapat buka')}: $e');
+    }
+  }
+
+  /// Password (saved one, then any saved one, then ask), read, check,
+  /// and add to History. Returns the record when finished.
+  Future<StatementRecord?> _check(
+    Uint8List bytes, {
+    required String name,
+    required String key,
+    required String source,
+  }) async {
+    final nav = Navigator.of(context);
+    await pdfrxFlutterInitialize();
+    final saved = await _inbox.password(key);
+    final tries = <String?>[
+      saved,
+      ...(await _inbox.allPasswords()).where((p) => p != saved),
+    ];
+    String? pw;
+    List<String>? rows;
+    var asked = false;
+    while (rows == null) {
+      pw = tries.isNotEmpty ? tries.removeAt(0) : null;
+      try {
+        rows = await pdfRows(bytes, password: pw);
+      } on PdfNeedsPassword {
+        if (tries.isNotEmpty) continue;
+        if (!mounted) return null;
+        pw = await _askPassword(name, wrong: asked);
+        if (pw == null) return null;
+        asked = true;
+        tries.add(pw);
+      }
+    }
+    if (pw != null) await _inbox.savePassword(key, pw);
+    final st = parseStatement(rows);
+    if (!mounted) return null;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (st.lines.isEmpty) {
+      _snack(
+        tr(
+          'Could not find transactions in this PDF (layout not known yet).',
+          'Tiada transaksi dijumpai dalam PDF ini (format belum dikenali).',
+        ),
+      );
+      return null;
+    }
+    // An upload remembers its account by bank: "upload-Maybank".
+    final senderKey = source == 'upload' ? 'upload-${st.bank}' : key;
+    final record = await nav.push<StatementRecord>(
+      MaterialPageRoute(
+        builder: (_) => StatementScreen(
+          from: st.bank.isNotEmpty && source == 'upload' ? st.bank : name,
+          senderKey: senderKey,
+          source: source,
+          statement: st,
+        ),
+      ),
+    );
+    if (record != null) {
+      await _inbox.record(record);
+      if (mounted) setState(() {});
+    }
+    return record;
+  }
+
+  Future<String?> _askPassword(String name, {required bool wrong}) {
     final ctl = TextEditingController();
     return showDialog<String>(
       context: context,
@@ -111,8 +173,8 @@ class _InboxScreenState extends State<InboxScreen> {
                       'Kata laluan itu tidak berjaya. Cuba lagi.',
                     )
                   : tr(
-                      'For ${item.senderName}. Saved on this phone only.',
-                      'Untuk ${item.senderName}. Disimpan di telefon ini sahaja.',
+                      'For $name. Saved on this phone only.',
+                      'Untuk $name. Disimpan di telefon ini sahaja.',
                     ),
             ),
             const SizedBox(height: 12),
@@ -172,44 +234,163 @@ class _InboxScreenState extends State<InboxScreen> {
         .where((i) => !_inbox.isTrusted(i) && i.trust != 'suspicious')
         .toList();
     final bad = items.where((i) => i.trust == 'suspicious').toList();
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Inbox', 'Peti masuk')),
-        actions: [
-          IconButton(
-            tooltip: tr('Refresh', 'Muat semula'),
-            icon: const Icon(Icons.refresh),
-            onPressed: _load,
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(12),
-                children: [
-                  if (_error != null) _note(_error!),
-                  if (items.isEmpty && _error == null)
-                    _note(
-                      tr(
-                        'Nothing to check. Emails labelled "AkarCash" in Gmail '
-                            'arrive here within an hour.',
-                        'Tiada apa untuk disemak. E-mel berlabel "AkarCash" di '
-                            'Gmail sampai ke sini dalam sejam.',
-                      ),
+    final toCheck = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+              children: [
+                if (_error != null) _note(_error!),
+                if (items.isEmpty && _error == null)
+                  _note(
+                    tr(
+                      'Nothing to check. Emails labelled "AkarCash" in Gmail '
+                          'arrive here within an hour, or upload a PDF.',
+                      'Tiada apa untuk disemak. E-mel berlabel "AkarCash" di '
+                          'Gmail sampai ke sini dalam sejam, atau muat naik PDF.',
                     ),
-                  if (ok.isNotEmpty) _head(tr('Statements', 'Penyata')),
-                  for (final i in ok) _okTile(i),
-                  if (ask.isNotEmpty) _head(tr('Needs you', 'Perlu tindakan')),
-                  for (final i in ask) _askTile(i),
-                  if (bad.isNotEmpty) _head(tr('Suspicious', 'Mencurigakan')),
-                  for (final i in bad) _badTile(i),
-                ],
-              ),
+                  ),
+                if (ok.isNotEmpty) _head(tr('To check', 'Untuk disemak')),
+                for (final i in ok) _okTile(i),
+                if (ask.isNotEmpty) _head(tr('Needs you', 'Perlu tindakan')),
+                for (final i in ask) _askTile(i),
+                if (bad.isNotEmpty) _head(tr('Suspicious', 'Mencurigakan')),
+                for (final i in bad) _badTile(i),
+              ],
             ),
+          );
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(tr('Statements', 'Penyata')),
+          actions: [
+            IconButton(
+              tooltip: tr('Refresh', 'Muat semula'),
+              icon: const Icon(Icons.refresh),
+              onPressed: _load,
+            ),
+          ],
+          bottom: TabBar(
+            tabs: [
+              Tab(text: tr('Inbox', 'Peti masuk')),
+              Tab(text: tr('History', 'Sejarah')),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'upload',
+          onPressed: _upload,
+          icon: const Icon(Icons.upload_file),
+          label: Text(tr('Upload PDF', 'Muat naik PDF')),
+        ),
+        body: TabBarView(children: [toCheck, _historyTab()]),
+      ),
+    );
+  }
+
+  static const _monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  /// Finished checks, and which of the last 6 months each account has had.
+  Widget _historyTab() {
+    final h = _inbox.history;
+    if (h.isEmpty) {
+      return _note(
+        tr(
+          'Statements you finish checking are listed here.',
+          'Penyata yang selesai disemak disenaraikan di sini.',
+        ),
+      );
+    }
+    final now = DateTime.now();
+    final months = [
+      for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i),
+    ];
+    final accounts = <String, String>{
+      for (final r in h.reversed) r.accountId: r.accountName,
+    };
+    bool covered(String acc, DateTime m) => h.any(
+      (r) =>
+          r.accountId == acc &&
+          !DateTime(r.from.year, r.from.month).isAfter(m) &&
+          !DateTime(r.to.year, r.to.month).isBefore(m),
+    );
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+      children: [
+        _head(tr('Months checked', 'Bulan disemak')),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                for (final a in accounts.entries)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 72,
+                          child: Text(a.value, overflow: TextOverflow.ellipsis),
+                        ),
+                        for (final m in months)
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Icon(
+                                  covered(a.key, m)
+                                      ? Icons.check_circle
+                                      : Icons.radio_button_unchecked,
+                                  size: 20,
+                                  color: covered(a.key, m)
+                                      ? Colors.green
+                                      : theme.disabledColor,
+                                ),
+                                Text(
+                                  _monthNames[m.month - 1],
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        _head(tr('Checked', 'Disemak')),
+        for (final r in h)
+          Card(
+            child: ListTile(
+              leading: Icon(
+                r.source == 'upload' ? Icons.upload_file : Icons.mail_outline,
+              ),
+              title: Text(
+                '${r.bank} · ${r.accountName}  '
+                '${r.from.day}/${r.from.month} – ${r.to.day}/${r.to.month}/${r.to.year}',
+              ),
+              subtitle: Text(
+                tr(
+                  '${r.lines} lines · ${r.added} added · ${r.fixed} fixed · ${r.notes} notes'
+                      '${r.balancesOk ? '' : ' · balances did not add up'}\n'
+                      'Checked ${r.checked.day}/${r.checked.month}/${r.checked.year}',
+                  '${r.lines} baris · ${r.added} ditambah · ${r.fixed} dibetulkan · ${r.notes} nota'
+                      '${r.balancesOk ? '' : ' · baki tidak sepadan'}\n'
+                      'Disemak ${r.checked.day}/${r.checked.month}/${r.checked.year}',
+                ),
+              ),
+              isThreeLine: true,
+            ),
+          ),
+      ],
     );
   }
 

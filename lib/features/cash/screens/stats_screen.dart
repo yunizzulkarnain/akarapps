@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/lang.dart';
 import '../logic/cash_summary.dart';
 import '../logic/amount_mask.dart';
+import '../logic/merchants.dart';
 import '../logic/money.dart';
 import '../logic/stats.dart';
 import '../services/cash_book.dart';
@@ -41,6 +42,7 @@ class _StatsScreenState extends State<StatsScreen> {
   StatsPeriod _period = StatsPeriod.month;
   DateTime _anchor = DateTime.now();
   bool _income = false;
+  DateTime _mMonth = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void initState() {
@@ -64,39 +66,185 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final book = _book;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Stats', 'Statistik')),
-        actions: [
-          DropdownButton<StatsPeriod>(
-            value: _period,
-            underline: const SizedBox(),
-            items: [
-              DropdownMenuItem(
-                value: StatsPeriod.week,
-                child: Text(tr('Weekly', 'Mingguan')),
-              ),
-              DropdownMenuItem(
-                value: StatsPeriod.month,
-                child: Text(tr('Monthly', 'Bulanan')),
-              ),
-              DropdownMenuItem(
-                value: StatsPeriod.year,
-                child: Text(tr('Yearly', 'Tahunan')),
-              ),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(tr('Stats', 'Statistik')),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: tr('Charts', 'Carta')),
+              Tab(text: tr('Merchants', 'Kedai')),
             ],
-            onChanged: (p) => setState(() => _period = p!),
           ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: book == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListenableBuilder(
-              // Data changes and the eye button redraw only this list.
-              listenable: Listenable.merge([book.changes, AmountMask.hidden]),
-              builder: (context, _) => _body(book),
+          actions: [
+            DropdownButton<StatsPeriod>(
+              value: _period,
+              underline: const SizedBox(),
+              items: [
+                DropdownMenuItem(
+                  value: StatsPeriod.week,
+                  child: Text(tr('Weekly', 'Mingguan')),
+                ),
+                DropdownMenuItem(
+                  value: StatsPeriod.month,
+                  child: Text(tr('Monthly', 'Bulanan')),
+                ),
+                DropdownMenuItem(
+                  value: StatsPeriod.year,
+                  child: Text(tr('Yearly', 'Tahunan')),
+                ),
+              ],
+              onChanged: (p) => setState(() => _period = p!),
             ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: book == null
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [
+                  ListenableBuilder(
+                    // Data changes and the eye button redraw only this list.
+                    listenable: Listenable.merge([
+                      book.changes,
+                      AmountMask.hidden,
+                    ]),
+                    builder: (context, _) => _body(book),
+                  ),
+                  ListenableBuilder(
+                    listenable: Listenable.merge([
+                      book.changes,
+                      AmountMask.hidden,
+                    ]),
+                    builder: (context, _) => _merchants(book),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// Where the money goes, by place (from notes), over 3 months.
+  Widget _merchants(CashBook book) {
+    final theme = Theme.of(context);
+    final list = merchantStats(book.entries, _mMonth);
+    final first = DateTime(_mMonth.year, _mMonth.month - 2);
+    final often = list.where((m) => m.smallButOften).toList();
+    final top = list.take(30).toList();
+    final max = top.isEmpty ? 1 : top.first.totalSen;
+    Widget row(MerchantStat m) {
+      final cat = book.categoryById(m.categoryId);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(cat?.emoji ?? '•'),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    m.name,
+                    style: theme.textTheme.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(showRm(m.totalSen)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: m.totalSen / max,
+                minHeight: 6,
+                color: expenseColor,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr(
+                '${m.count} times · about ${showRm(m.averageSen)} each · '
+                    'by month: ${m.monthSen.map((s) => showRm(s, withSymbol: false)).join(' / ')}',
+                '${m.count} kali · lebih kurang ${showRm(m.averageSen)} setiap kali · '
+                    'ikut bulan: ${m.monthSen.map((s) => showRm(s, withSymbol: false)).join(' / ')}',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => setState(
+                () => _mMonth = DateTime(_mMonth.year, _mMonth.month - 1),
+              ),
+            ),
+            Text(
+              '${monthLabel(first)} – ${monthLabel(_mMonth)}',
+              style: theme.textTheme.titleMedium,
+            ),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => setState(
+                () => _mMonth = DateTime(_mMonth.year, _mMonth.month + 1),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            tr(
+              'From your notes. "barang dapur · Jaya Grocer" counts for Jaya '
+                  'Grocer; checking statements adds these names.',
+              'Daripada nota anda. "barang dapur · Jaya Grocer" dikira untuk '
+                  'Jaya Grocer; semakan penyata menambah nama ini.',
+            ),
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Center(
+              child: Text(
+                tr('Nothing repeated yet', 'Belum ada yang berulang'),
+              ),
+            ),
+          ),
+        if (often.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(
+              tr('Small but often', 'Kecil tapi kerap'),
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+          for (final m in often.take(5)) row(m),
+          const Divider(),
+        ],
+        if (top.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              tr('Where the money goes', 'Ke mana duit pergi'),
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+        for (final m in top) row(m),
+      ],
     );
   }
 

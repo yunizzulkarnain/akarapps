@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:akarapps/features/cash/logic/merchants.dart';
 import 'package:akarapps/features/cash/models/cash_models.dart';
 import 'package:akarapps/features/cash/statements/reconcile.dart';
 import 'package:akarapps/features/cash/statements/statement_parser.dart';
@@ -16,6 +17,7 @@ void main() {
 
     test('reads header, lines, balances', () {
       expect(st.accountNo, '168603-999999');
+      expect(st.bank, 'Maybank');
       expect(st.date, DateTime(2026, 10, 31));
       expect(st.openingSen, 14155);
       expect(st.closingSen, -81159);
@@ -126,6 +128,56 @@ void main() {
       ];
       expect(guessCategory('Sri Delima Cafe', past)?.$1, 'makan');
       expect(guessCategory('Unknown Shop', past), isNull);
+    });
+  });
+
+  group('merchants', () {
+    CashEntry ex(int sen, DateTime t, String note, {String cat = 'makan'}) =>
+        CashEntry(
+          type: EntryType.expense,
+          amountSen: sen,
+          accountId: 'a',
+          categoryId: cat,
+          note: note,
+          time: t,
+        );
+    final list = [
+      ex(
+        8620,
+        DateTime(2026, 10, 19),
+        'barang dapur · Jaya Grocer',
+        cat: 'runcit',
+      ),
+      ex(5000, DateTime(2026, 11, 2), 'jaya grocer', cat: 'runcit'),
+      ex(9000, DateTime(2026, 7, 1), 'Jaya Grocer', cat: 'runcit'), // too old
+      for (var i = 1; i <= 7; i++) ex(450, DateTime(2026, 12, i), 'Calendula'),
+      ex(10000, DateTime(2026, 12, 1), 'once only'),
+      ex(300, DateTime(2026, 12, 2), ''),
+      for (var i = 1; i <= 2; i++)
+        CashEntry(
+          type: EntryType.expense,
+          amountSen: 2000,
+          accountId: 'a',
+          categoryId: 'runcit',
+          sub: 'Tesco/Mydin',
+          time: DateTime(2026, 11, i),
+        ),
+    ];
+    final s = merchantStats(list, DateTime(2026, 12));
+
+    test('groups by the place in the note, last 3 months', () {
+      expect(s.map((m) => m.name), ['Jaya Grocer', 'Tesco/Mydin', 'Calendula']);
+      expect(s.first.totalSen, 13620);
+      expect(s.first.count, 2);
+      expect(s.first.monthSen, [8620, 5000, 0]);
+      expect(s.first.categoryId, 'runcit');
+    });
+
+    test('small but often', () {
+      expect(s[2].count, 7);
+      expect(s[2].averageSen, 450);
+      expect(s[2].smallButOften, isTrue);
+      expect(s.first.smallButOften, isFalse);
     });
   });
 }

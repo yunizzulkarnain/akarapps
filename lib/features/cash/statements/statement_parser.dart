@@ -38,13 +38,15 @@ class Statement {
   final int? openingSen;
   final int? closingSen;
   final List<StatementLine> lines;
+  final String bank; // "Maybank", "CIMB", "BSN"... or '' if not seen
   Statement(
     this.accountNo,
     this.date,
     this.openingSen,
     this.closingSen,
-    this.lines,
-  );
+    this.lines, {
+    this.bank = '',
+  });
 
   DateTime? get from => lines.isEmpty ? null : lines.first.date;
   DateTime? get to => lines.isEmpty ? null : lines.last.date;
@@ -192,7 +194,35 @@ Statement parseStatement(List<String> rows) {
       }
     }
   }
-  return Statement(accountNo, stDate, opening, closing, lines);
+  return Statement(
+    accountNo,
+    stDate,
+    opening,
+    closing,
+    lines,
+    bank: bankOf(rows),
+  );
+}
+
+/// The bank's name, from the first rows of the statement.
+String bankOf(List<String> rows) {
+  final top = rows.take(15).join(' ').toUpperCase();
+  for (final (k, name) in const [
+    ('MAYBANK', 'Maybank'),
+    ('CIMB', 'CIMB'),
+    ('BSN', 'BSN'),
+    ('BANK SIMPANAN', 'BSN'),
+    ('RHB', 'RHB'),
+    ('PUBLIC BANK', 'Public Bank'),
+    ('BANK ISLAM', 'Bank Islam'),
+    ('HONG LEONG', 'Hong Leong'),
+    ('AMBANK', 'AmBank'),
+    ('BANK RAKYAT', 'Bank Rakyat'),
+    ('MANULIFE', 'Manulife'),
+  ]) {
+    if (top.contains(k)) return name;
+  }
+  return '';
 }
 
 bool _looksLikeHeading(String upper) => const [

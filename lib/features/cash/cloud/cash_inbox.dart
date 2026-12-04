@@ -56,6 +56,62 @@ class InboxItem {
   bool get hasPdf => files.any((f) => f.name.toLowerCase().endsWith('.pdf'));
 }
 
+/// One finished statement check, for the History tab (kept in the cloud as
+/// the "statement_history" setting, newest first).
+class StatementRecord {
+  final DateTime checked, from, to;
+  final String bank, accountId, accountName, source;
+  final int lines, added, fixed, notes;
+  final bool balancesOk;
+  StatementRecord({
+    required this.checked,
+    required this.from,
+    required this.to,
+    required this.bank,
+    required this.accountId,
+    required this.accountName,
+    required this.lines,
+    required this.added,
+    required this.fixed,
+    required this.notes,
+    required this.balancesOk,
+    required this.source,
+  });
+
+  static String _d(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Map<String, dynamic> toJson() => {
+    'checked': checked.millisecondsSinceEpoch,
+    'from': _d(from),
+    'to': _d(to),
+    'bank': bank,
+    'acc': accountId,
+    'accName': accountName,
+    'lines': lines,
+    'added': added,
+    'fixed': fixed,
+    'notes': notes,
+    'ok': balancesOk,
+    'src': source,
+  };
+
+  factory StatementRecord.fromJson(Map<String, dynamic> j) => StatementRecord(
+    checked: DateTime.fromMillisecondsSinceEpoch(j['checked'] as int),
+    from: DateTime.parse(j['from'] as String),
+    to: DateTime.parse(j['to'] as String),
+    bank: (j['bank'] as String?) ?? '',
+    accountId: (j['acc'] as String?) ?? '',
+    accountName: (j['accName'] as String?) ?? '',
+    lines: (j['lines'] as int?) ?? 0,
+    added: (j['added'] as int?) ?? 0,
+    fixed: (j['fixed'] as int?) ?? 0,
+    notes: (j['notes'] as int?) ?? 0,
+    balancesOk: (j['ok'] as bool?) ?? false,
+    source: (j['src'] as String?) ?? 'email',
+  );
+}
+
 /// The AkarCash Inbox: list, open, approve and finish emails.
 class CashInbox {
   CashInbox._();
@@ -67,6 +123,7 @@ class CashInbox {
 
   List<InboxItem> items = [];
   Set<String> trusted = {}; // sender domains the owner approved
+  List<StatementRecord> history = []; // finished checks, newest first
 
   bool isTrusted(InboxItem i) =>
       i.trust == 'bank' || i.trust == 'forwarded' || trusted.contains(i.domain);
@@ -106,6 +163,31 @@ class CashInbox {
     );
     items.remove(item);
     count.value = items.where((i) => i.trust != 'suspicious').length;
+  }
+
+  /// Adds a finished check to History (newest first, last 300 kept).
+  Future<void> record(StatementRecord r) async {
+    final api = CashCloud.instance.api;
+    final meta = await api.getMeta();
+    final list = [
+      r.toJson(),
+      ...(jsonDecode(meta['statement_history'] ?? '[]') as List),
+    ].take(300).toList();
+    await api.putMeta('statement_history', jsonEncode(list));
+    history = [
+      for (final j in list)
+        StatementRecord.fromJson((j as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  /// Every PDF password saved on this phone (an uploaded statement tries
+  /// them before asking).
+  Future<List<String>> allPasswords() async {
+    final all = await _storage.readAll();
+    return {
+      for (final e in all.entries)
+        if (e.key.startsWith('inbox_pw:')) e.value,
+    }.toList();
   }
 
   Future<Uint8List> pdf(InboxItem item) {

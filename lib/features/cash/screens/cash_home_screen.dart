@@ -106,7 +106,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             ValueListenableBuilder(
               valueListenable: CashInbox.instance.count,
               builder: (context, n, _) => IconButton(
-                tooltip: tr('Inbox', 'Peti masuk'),
+                tooltip: tr('Statements', 'Penyata'),
                 icon: Badge(
                   isLabelVisible: n > 0,
                   label: Text('$n'),
@@ -307,7 +307,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   title: Text(
-                    tr('Inbox: $n to check', 'Peti masuk: $n untuk disemak'),
+                    tr('Statements: $n to check', 'Penyata: $n untuk disemak'),
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _go(const InboxScreen()),
