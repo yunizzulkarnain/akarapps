@@ -42,7 +42,7 @@ class AkarApp : Application() {
 object CrashStore {
     private const val PREFS = "akar_crash"
     private const val LAST_EXIT = "last_exit_time"
-    private const val BACKFILL = "native_backfill_v1"
+    private const val BACKFILL = "native_backfill_v2"
 
     private fun dir(context: Context) = File(context.filesDir, "crashes").apply { mkdirs() }
 
@@ -106,7 +106,7 @@ object CrashStore {
             // its readable parts name the library and function that failed.
             if (e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
                 try {
-                    e.traceInputStream?.use { sb.append(readableParts(it.readBytes())) }
+                    e.traceInputStream?.use { sb.append(Tombstone.describe(it.readBytes())) }
                 } catch (_: Throwable) {
                 }
             }
@@ -126,26 +126,140 @@ object CrashStore {
             .apply()
         return if (since == 0L) emptyList() else out
     }
+}
 
-    /** Runs of readable text in a binary tombstone: library names, function
-     *  names, the signal. Frames come first; capped to keep reports small. */
-    private fun readableParts(bytes: ByteArray): String {
-        val parts = mutableListOf<String>()
-        val cur = StringBuilder()
-        fun flush() {
-            if (cur.length >= 5) parts.add(cur.toString())
-            cur.setLength(0)
+/**
+ * Reads Android's native crash record (a "tombstone", protobuf format,
+ * Android 12+) without a protobuf library: the signal, the cause, and the
+ * crashing thread's frames (library, function, offset).
+ * Field numbers from AOSP system/core/debuggerd/proto/tombstone.proto.
+ */
+object Tombstone {
+    private class Reader(val b: ByteArray, var pos: Int = 0, val end: Int = b.size) {
+        fun more() = pos < end
+        fun varint(): Long {
+            var r = 0L
+            var shift = 0
+            while (pos < end) {
+                val x = b[pos++].toInt() and 0xff
+                r = r or ((x and 0x7f).toLong() shl shift)
+                if (x < 0x80) break
+                shift += 7
+            }
+            return r
         }
-        for (b in bytes) {
-            val c = b.toInt() and 0xff
-            if (c in 32..126) cur.append(c.toChar()) else flush()
+        /** (field number, wire type) */
+        fun tag(): Pair<Int, Int> {
+            val t = varint()
+            return Pair((t ushr 3).toInt(), (t and 7).toInt())
         }
-        flush()
-        val useful = parts.filter {
-            it.contains(".so") || it.contains("SIG") || it.contains("abort") ||
-                it.contains("Abort") || it.startsWith("_Z") || it.contains("::") ||
-                it.contains("fault") || it.contains("Cause")
+        fun bytes(): Reader {
+            val n = varint().toInt()
+            val r = Reader(b, pos, minOf(end, pos + n))
+            pos = minOf(end, pos + n)
+            return r
         }
-        return "\n--- tombstone ---\n" + useful.distinct().take(120).joinToString("\n").take(20000)
+        fun string(): String {
+            val r = bytes()
+            return String(b, r.pos, r.end - r.pos, Charsets.UTF_8)
+        }
+        fun skip(wire: Int) {
+            when (wire) {
+                0 -> varint()
+                1 -> pos += 8
+                2 -> bytes()
+                5 -> pos += 4
+                else -> pos = end
+            }
+        }
+    }
+
+    fun describe(bytes: ByteArray): String {
+        return try {
+            parse(bytes)
+        } catch (t: Throwable) {
+            "\n(tombstone not readable: $t)"
+        }
+    }
+
+    private fun parse(bytes: ByteArray): String {
+        val r = Reader(bytes)
+        var tid = -1L
+        val out = StringBuilder("\n--- tombstone ---\n")
+        val threads = mutableMapOf<Long, Reader>()
+        while (r.more()) {
+            val (f, w) = r.tag()
+            when {
+                f == 6 && w == 0 -> tid = r.varint()
+                f == 11 && w == 2 -> { // Signal
+                    val s = r.bytes()
+                    var name = ""; var code = ""; var addr = 0L
+                    while (s.more()) {
+                        val (sf, sw) = s.tag()
+                        when {
+                            sf == 2 && sw == 2 -> name = s.string()
+                            sf == 4 && sw == 2 -> code = s.string()
+                            sf == 9 && sw == 0 -> addr = s.varint()
+                            else -> s.skip(sw)
+                        }
+                    }
+                    out.append("signal: $name $code fault addr 0x${java.lang.Long.toHexString(addr)}\n")
+                }
+                f == 14 && w == 2 -> out.append("abort: ${r.string().take(500)}\n")
+                f == 15 && w == 2 -> { // Cause
+                    val c = r.bytes()
+                    while (c.more()) {
+                        val (cf, cw) = c.tag()
+                        if (cf == 1 && cw == 2) out.append("cause: ${c.string()}\n") else c.skip(cw)
+                    }
+                }
+                f == 16 && w == 2 -> { // map<uint32, Thread>
+                    val m = r.bytes()
+                    var key = -1L
+                    var value: Reader? = null
+                    while (m.more()) {
+                        val (mf, mw) = m.tag()
+                        when {
+                            mf == 1 && mw == 0 -> key = m.varint()
+                            mf == 2 && mw == 2 -> value = m.bytes()
+                            else -> m.skip(mw)
+                        }
+                    }
+                    if (value != null) threads[key] = value
+                }
+                else -> r.skip(w)
+            }
+        }
+        val t = threads[tid] ?: return out.append("(crashing thread $tid not found)").toString()
+        var frameNo = 0
+        while (t.more()) {
+            val (f, w) = t.tag()
+            when {
+                f == 2 && w == 2 -> out.append("thread: ${t.string()} ($tid)\n")
+                f == 5 && w == 2 && frameNo < 40 -> { // BacktraceFrame
+                    val fr = t.bytes()
+                    var relPc = 0L; var fn = ""; var off = 0L; var file = ""; var build = ""
+                    while (fr.more()) {
+                        val (ff, fw) = fr.tag()
+                        when {
+                            ff == 1 && fw == 0 -> relPc = fr.varint()
+                            ff == 4 && fw == 2 -> fn = fr.string()
+                            ff == 5 && fw == 0 -> off = fr.varint()
+                            ff == 6 && fw == 2 -> file = fr.string()
+                            ff == 8 && fw == 2 -> build = fr.string()
+                            else -> fr.skip(fw)
+                        }
+                    }
+                    out.append("#${frameNo.toString().padStart(2, '0')} pc 0x${java.lang.Long.toHexString(relPc)} ")
+                        .append(file.substringAfterLast('/'))
+                    if (fn.isNotEmpty()) out.append(" ($fn+$off)")
+                    if (build.isNotEmpty() && frameNo < 3) out.append(" [build $build]")
+                    out.append('\n')
+                    frameNo++
+                }
+                else -> t.skip(w)
+            }
+        }
+        return out.toString()
     }
 }
