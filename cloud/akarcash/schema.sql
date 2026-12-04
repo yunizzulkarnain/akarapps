@@ -61,3 +61,11 @@ CREATE TABLE IF NOT EXISTS inbox (
   created INTEGER NOT NULL,
   PRIMARY KEY (user, id)
 );
+
+-- AI chats per user per day (to stay inside the free Workers AI allowance).
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user  TEXT    NOT NULL,
+  day   TEXT    NOT NULL,              -- YYYY-MM-DD (UTC)
+  count INTEGER NOT NULL,
+  PRIMARY KEY (user, day)
+);

@@ -11,6 +11,7 @@ import '../logic/stats.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor, incomeColor;
 import 'entry_edit_screen.dart';
+import 'pattern_screen.dart';
 
 /// Chart colours, one per slice (repeats after 10).
 const chartColors = [
@@ -135,46 +136,57 @@ class _StatsScreenState extends State<StatsScreen> {
     final max = top.isEmpty ? 1 : top.first.totalSen;
     Widget row(MerchantStat m) {
       final cat = book.categoryById(m.categoryId);
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(cat?.emoji ?? '•'),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    m.name,
-                    style: theme.textTheme.titleSmall,
-                    overflow: TextOverflow.ellipsis,
+      return InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PatternScreen(
+              title: m.name,
+              entries: entriesForPlace(book.entries, m.name),
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(cat?.emoji ?? '•'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      m.name,
+                      style: theme.textTheme.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
+                  Text(showRm(m.totalSen)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: m.totalSen / max,
+                  minHeight: 6,
+                  color: expenseColor,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
                 ),
-                Text(showRm(m.totalSen)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: m.totalSen / max,
-                minHeight: 6,
-                color: expenseColor,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr(
-                '${m.count} times · about ${showRm(m.averageSen)} each · '
-                    'by month: ${m.monthSen.map((s) => showRm(s, withSymbol: false)).join(' / ')}',
-                '${m.count} kali · lebih kurang ${showRm(m.averageSen)} setiap kali · '
-                    'ikut bulan: ${m.monthSen.map((s) => showRm(s, withSymbol: false)).join(' / ')}',
+              const SizedBox(height: 4),
+              Text(
+                tr(
+                  '${m.count} times · about ${showRm(m.averageSen)} each · '
+                      'by month: ${m.monthSen.map((s) => showRm(s, withSymbol: false)).join(' / ')}',
+                  '${m.count} kali · lebih kurang ${showRm(m.averageSen)} setiap kali · '
+                      'ikut bulan: ${m.monthSen.map((s) => showRm(s, withSymbol: false)).join(' / ')}',
+                ),
+                style: theme.textTheme.bodySmall,
               ),
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }

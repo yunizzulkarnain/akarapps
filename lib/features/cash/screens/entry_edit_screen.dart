@@ -1,3 +1,6 @@
+import '../logic/pattern.dart';
+import 'pattern_screen.dart';
+
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -385,6 +388,26 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
               : tr('New entry', 'Rekod baru'),
         ),
         actions: [
+          // Every entry like this one: when, how often, and a chat about it.
+          if (editing && _book != null && !widget.entry!.isTransfer)
+            IconButton(
+              tooltip: tr('See pattern', 'Lihat corak'),
+              icon: const Icon(Icons.insights),
+              onPressed: () {
+                final e = widget.entry!;
+                final c = _book!.categoryById(e.categoryId);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PatternScreen(
+                      title:
+                          '${c?.name ?? ''}${e.sub.isEmpty ? '' : ' › ${e.sub}'}',
+                      entries: similarTo(e, _book!.entries),
+                    ),
+                  ),
+                );
+              },
+            ),
           if (editing)
             IconButton(
               tooltip: tr('Delete', 'Padam'),

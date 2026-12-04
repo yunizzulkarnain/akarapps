@@ -81,3 +81,20 @@ List<MerchantStat> merchantStats(
   out.sort((a, b) => b.totalSen.compareTo(a.totalSen));
   return out;
 }
+
+/// Every expense for a place as [merchantStats] groups them (note place, or
+/// the subcategory when there is no note).
+List<CashEntry> entriesForPlace(Iterable<CashEntry> all, String name) {
+  final key = name.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  return [
+    for (final e in all)
+      if (!e.deleted && e.isExpense)
+        if ((merchantFromNote(e.note).isEmpty
+                    ? e.sub.trim()
+                    : merchantFromNote(e.note))
+                .toLowerCase()
+                .replaceAll(RegExp(r'\s+'), ' ') ==
+            key)
+          e,
+  ];
+}

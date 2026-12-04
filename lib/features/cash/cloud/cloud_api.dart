@@ -119,6 +119,19 @@ class CloudApi {
   Future<void> setInboxStatus(String id, String status) =>
       _send('POST', '/inbox/$id/status', {'status': status});
 
+  /// Chat about a spending pattern (Workers AI). Returns the reply and how
+  /// many chats are left today.
+  Future<(String, int)> aiChat(
+    String context,
+    List<Map<String, String>> messages,
+  ) async {
+    final r = await _send('POST', '/ai/chat', {
+      'context': context,
+      'messages': messages,
+    });
+    return (r['reply'] as String, (r['left'] as num).toInt());
+  }
+
   Future<Map<String, String>> getMeta() async =>
       (await _send('GET', '/meta')).cast<String, String>();
 

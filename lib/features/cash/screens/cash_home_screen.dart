@@ -20,6 +20,7 @@ import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
 import 'import_screen.dart';
 import 'bills_screen.dart';
+import 'search_screen.dart';
 import 'stats_screen.dart';
 
 const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
@@ -115,6 +116,11 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                 onPressed: () => _go(const InboxScreen()),
               ),
             ),
+          IconButton(
+            tooltip: tr('Search', 'Cari'),
+            icon: const Icon(Icons.search),
+            onPressed: () => _go(const SearchScreen()),
+          ),
           IconButton(
             tooltip: tr('Stats', 'Statistik'),
             icon: const Icon(Icons.pie_chart_outline),
