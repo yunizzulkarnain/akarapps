@@ -44,3 +44,20 @@ CREATE TABLE IF NOT EXISTS crashes (
   received INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS crashes_received ON crashes (received);
+
+-- Emails labelled "AkarCash" in Gmail (bank statements etc.), sent by the
+-- Apps Script in cloud/akarcash/gmail-inbox/. Attachments are in R2.
+CREATE TABLE IF NOT EXISTS inbox (
+  user    TEXT    NOT NULL,
+  id      TEXT    NOT NULL,            -- Gmail message id
+  date    INTEGER NOT NULL,
+  sender  TEXT,
+  subject TEXT,
+  trust   TEXT    NOT NULL,            -- bank, forwarded, new-sender, unverified, suspicious
+  auth    TEXT,                        -- Gmail's DKIM/DMARC results (JSON)
+  body    TEXT,
+  files   TEXT,                        -- [{n, name, type, size}]
+  status  TEXT    NOT NULL,            -- new, done, ignored
+  created INTEGER NOT NULL,
+  PRIMARY KEY (user, id)
+);

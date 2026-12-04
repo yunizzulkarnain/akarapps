@@ -16,6 +16,11 @@
 //   PUT  /files/<name>  body = encrypted receipt bytes (max 20 MB)
 //   GET  /files/<name>  -> the encrypted bytes
 //   DELETE /files/<name>
+//   POST /inbox/push    {id, date, from, subject, auth, body, files:[{name,type,data}]}
+//                       (from the Gmail Apps Script, cloud/akarcash/gmail-inbox/)
+//   GET  /inbox?status=new                 -> {items:[...]}
+//   GET  /inbox/<id>/file/<n>              -> attachment bytes
+//   POST /inbox/<id>/status {status}       done/ignored also deletes the files
 //
 // Receipts live in the R2 bucket "akarcash-receipts" (binding RECEIPTS)
 // under "<user>/<name>". They are encrypted on the phone with the notes
@@ -80,6 +85,8 @@ async function route(request, env) {
     await env.DB.batch(batch);
     return json({ ok: true, saved: batch.length - 1 });
   }
+
+  if (path.startsWith('/inbox')) return inbox(request, env, user, path, method);
 
   if (path === '/sync/push' && method === 'POST') {
     const body = await request.json();
@@ -177,6 +184,107 @@ async function login(request, env) {
     .bind(await sha256(token), email, String(device || '').slice(0, 100), Date.now())
     .run();
   return json({ token, email });
+}
+
+// ---------------------------------------------------------------- inbox ---
+// Bank statements and emails labelled "AkarCash" in Gmail. Nothing becomes an
+// entry here: the phone shows them in its Inbox to check and confirm.
+// Attachments wait in R2 under "<user>/inbox/<id>/<n>" and are deleted once
+// the phone marks the email done or ignored.
+
+// Senders trusted when Gmail's DKIM/DMARC checks pass for these domains.
+const BANK_DOMAINS = [
+  'maybank2u.com.my', 'maybank.com', 'maybank.com.my', 'maybankislamic.com.my',
+  'cimb.com', 'cimb.com.my', 'cimbclicks.com.my', 'cimbislamic.com',
+  'bsn.com.my', 'mybsn.com.my',
+  'manulife.com.my', 'manulifeim.com.my', 'manulife.com',
+  'kwsp.gov.my',
+];
+const MAX_INBOX_FILE = 15 * 1024 * 1024;
+
+function domainOf(addr) {
+  const m = String(addr || '').toLowerCase().match(/@([a-z0-9.-]+)/);
+  return m ? m[1] : '';
+}
+const under = (d, root) => d === root || d.endsWith('.' + root);
+const isBank = (d) => BANK_DOMAINS.some((b) => under(d, b));
+
+// auth = {dmarc, dkim:[domains that passed], arc, arc1:{dmarc, dkim:[...]}}
+// arc1 = the first Gmail hop's own result, for mail forwarded by another of
+// the owner's Gmail accounts (the bank's checks happened there).
+function trustOf(from, auth, env, user) {
+  const d = domainOf(from);
+  const a = auth || {};
+  const passes = (r) => r && (r.dmarc === 'pass' || (r.dkim || []).some((k) => under(d, k) || under(k, d)));
+  if (isBank(d)) {
+    if (passes(a)) return 'bank';
+    if (a.arc === 'pass' && passes(a.arc1)) return 'bank';
+    return a.dmarc === 'fail' ? 'suspicious' : 'unverified';
+  }
+  if (a.dmarc === 'fail') return 'suspicious';
+  // Forwarded by hand from one of the owner's own addresses.
+  const own = [...list(env.ALLOWED_EMAILS), ...list(env.FORWARDERS), user].map((x) => x.toLowerCase());
+  const addr = (String(from).toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+/) || [''])[0];
+  if (own.includes(addr.replace(/\+[^@]*/, '')) && passes(a)) return 'forwarded';
+  return 'new-sender';
+}
+
+async function inbox(request, env, user, path, method) {
+  if (path === '/inbox/push' && method === 'POST') {
+    const m = await request.json();
+    if (typeof m.id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(m.id)) throw new HttpError(400, 'bad id');
+    const files = Array.isArray(m.files) ? m.files.slice(0, 10) : [];
+    const meta = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const bytes = Uint8Array.from(atob(String(f.data || '')), (c) => c.charCodeAt(0));
+      if (bytes.length > MAX_INBOX_FILE) throw new HttpError(413, 'attachment too big');
+      await env.RECEIPTS.put(`${user}/inbox/${m.id}/${i}`, bytes, {
+        httpMetadata: { contentType: 'application/octet-stream' },
+      });
+      meta.push({ n: i, name: String(f.name || 'file').slice(0, 200), type: String(f.type || ''), size: bytes.length });
+    }
+    const trust = trustOf(m.from, m.auth, env, user);
+    await env.DB.prepare(
+      `INSERT INTO inbox (user, id, date, sender, subject, trust, auth, body, files, status, created)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)
+       ON CONFLICT (user, id) DO NOTHING`,
+    ).bind(
+      user, m.id, Number.isInteger(m.date) ? m.date : Date.now(),
+      String(m.from || '').slice(0, 300), String(m.subject || '').slice(0, 300), trust,
+      JSON.stringify(m.auth || {}).slice(0, 4000), String(m.body || '').slice(0, 30000),
+      JSON.stringify(meta), Date.now(),
+    ).run();
+    return json({ ok: true, trust });
+  }
+
+  if (path === '/inbox' && method === 'GET') {
+    const status = new URL(request.url).searchParams.get('status') || 'new';
+    const { results } = await env.DB.prepare(
+      'SELECT id, date, sender, subject, trust, body, files, status FROM inbox WHERE user = ? AND status = ? ORDER BY date DESC LIMIT 200',
+    ).bind(user, status).all();
+    return json({ items: results.map((r) => ({ ...r, files: JSON.parse(r.files || '[]') })) });
+  }
+
+  let mm = path.match(/^\/inbox\/([A-Za-z0-9_-]{1,100})\/file\/(\d{1,2})$/);
+  if (mm && method === 'GET') {
+    const obj = await env.RECEIPTS.get(`${user}/inbox/${mm[1]}/${mm[2]}`);
+    if (!obj) throw new HttpError(404, 'no such file');
+    return new Response(obj.body, { headers: { 'content-type': 'application/octet-stream' } });
+  }
+
+  mm = path.match(/^\/inbox\/([A-Za-z0-9_-]{1,100})\/status$/);
+  if (mm && method === 'POST') {
+    const { status } = await request.json();
+    if (!['new', 'done', 'ignored'].includes(status)) throw new HttpError(400, 'bad status');
+    await env.DB.prepare('UPDATE inbox SET status = ? WHERE user = ? AND id = ?').bind(status, user, mm[1]).run();
+    if (status !== 'new') {
+      const listed = await env.RECEIPTS.list({ prefix: `${user}/inbox/${mm[1]}/` });
+      for (const o of listed.objects) await env.RECEIPTS.delete(o.key);
+    }
+    return json({ ok: true });
+  }
+  throw new HttpError(404, 'not found');
 }
 
 async function session(request, env) {
