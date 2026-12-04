@@ -42,6 +42,7 @@ class AkarApp : Application() {
 object CrashStore {
     private const val PREFS = "akar_crash"
     private const val LAST_EXIT = "last_exit_time"
+    private const val BACKFILL = "native_backfill_v1"
 
     private fun dir(context: Context) = File(context.filesDir, "crashes").apply { mkdirs() }
 
@@ -81,8 +82,14 @@ object CrashStore {
         }
         val out = mutableListOf<Map<String, Any>>()
         var newest = since
+        // Once: send native crashes of the last 3 days again, now with their
+        // details (earlier versions sent only "crash").
+        val backfill = since != 0L && !prefs.getBoolean(BACKFILL, false)
+        val backfillFrom = System.currentTimeMillis() - 3 * 86_400_000L
         for (e in list) {
-            if (e.timestamp <= since) continue
+            val again = backfill && e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE &&
+                e.timestamp > backfillFrom
+            if (e.timestamp <= since && !again) continue
             if (e.timestamp > newest) newest = e.timestamp
             val kind = when (e.reason) {
                 ApplicationExitInfo.REASON_CRASH -> "exit-java"
@@ -95,6 +102,14 @@ object CrashStore {
             sb.append("process: ${e.processName}\n")
             sb.append("description: ${e.description}\n")
             sb.append("importance: ${e.importance}  status: ${e.status}\n")
+            // Native crashes come with a "tombstone" (binary, Android 12+):
+            // its readable parts name the library and function that failed.
+            if (e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                try {
+                    e.traceInputStream?.use { sb.append(readableParts(it.readBytes())) }
+                } catch (_: Throwable) {
+                }
+            }
             // Freezes come with the stack of every thread (text).
             if (e.reason == ApplicationExitInfo.REASON_ANR) {
                 try {
@@ -105,7 +120,32 @@ object CrashStore {
             out.add(mapOf("time" to e.timestamp, "kind" to kind, "text" to sb.toString()))
         }
         // First run: only remember where we are, don't send old history.
-        prefs.edit().putLong(LAST_EXIT, if (since == 0L) System.currentTimeMillis() else newest).apply()
+        prefs.edit()
+            .putLong(LAST_EXIT, if (since == 0L) System.currentTimeMillis() else newest)
+            .putBoolean(BACKFILL, true)
+            .apply()
         return if (since == 0L) emptyList() else out
+    }
+
+    /** Runs of readable text in a binary tombstone: library names, function
+     *  names, the signal. Frames come first; capped to keep reports small. */
+    private fun readableParts(bytes: ByteArray): String {
+        val parts = mutableListOf<String>()
+        val cur = StringBuilder()
+        fun flush() {
+            if (cur.length >= 5) parts.add(cur.toString())
+            cur.setLength(0)
+        }
+        for (b in bytes) {
+            val c = b.toInt() and 0xff
+            if (c in 32..126) cur.append(c.toChar()) else flush()
+        }
+        flush()
+        val useful = parts.filter {
+            it.contains(".so") || it.contains("SIG") || it.contains("abort") ||
+                it.contains("Abort") || it.startsWith("_Z") || it.contains("::") ||
+                it.contains("fault") || it.contains("Cause")
+        }
+        return "\n--- tombstone ---\n" + useful.distinct().take(120).joinToString("\n").take(20000)
     }
 }
