@@ -180,6 +180,14 @@ class CashEntry {
   }) : id = id ?? newCashId(),
        updatedAt = updatedAt ?? _now();
 
+  /// A changed copy with a new update time (so sync sends it).
+  CashEntry edited({int? amountSen, String? note}) {
+    final j = toJson()..['updated'] = _now();
+    if (amountSen != null) j['sen'] = amountSen;
+    if (note != null) j['note'] = note;
+    return CashEntry.fromJson(j);
+  }
+
   bool get isExpense => type == EntryType.expense;
   bool get isIncome => type == EntryType.income;
   bool get isTransfer => type == EntryType.transfer;

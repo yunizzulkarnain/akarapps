@@ -1,0 +1,131 @@
+import 'dart:io';
+
+import 'package:akarapps/features/cash/models/cash_models.dart';
+import 'package:akarapps/features/cash/statements/reconcile.dart';
+import 'package:akarapps/features/cash/statements/statement_parser.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  // Rows as pdfRows gives them for a made-up Maybank statement (same layout
+  // as the real one; names and numbers are not real).
+  final rows = File('test/cash/fixtures/maybank_sample_rows.txt')
+      .readAsLinesSync();
+
+  group('statement parser', () {
+    final st = parseStatement(rows);
+
+    test('reads header, lines, balances', () {
+      expect(st.accountNo, '168603-999999');
+      expect(st.date, DateTime(2026, 10, 31));
+      expect(st.openingSen, 14155);
+      expect(st.closingSen, -81159);
+      expect(st.lines.length, 5);
+      expect(st.lines.map((l) => l.amountSen), [
+        60000,
+        -43100,
+        -744,
+        -2850,
+        -108620,
+      ]);
+      expect(st.lines.first.date, DateTime(2026, 10, 2));
+      expect(st.balancesAddUp, isTrue);
+    });
+
+    test('details and merchant', () {
+      final cafe = st.lines[3];
+      expect(cafe.desc, 'IBK FUND TFR FR A/C');
+      expect(cafe.details, ['Sri Delima Cafe *', 'QR77321804', 'DUITNOW QR']);
+      expect(cafe.merchant, 'Sri Delima Cafe');
+      expect(st.lines[4].merchant, 'Jaya Grocer Sample');
+      expect(st.lines[1].merchant, 'Mfb Hire Purchase');
+      expect(st.lines[2].merchant, 'Korban');
+      expect(st.lines[2].isSavingsGoal, isTrue);
+    });
+
+    test('no +/- printed: direction from the balance', () {
+      final s = parseStatement([
+        'OPENING BALANCE  100.00',
+        '01/11/26  DUITNOW TRANSFER  20.00  80.00',
+        '02/11/26  SALARY  1,000.00  1,080.00',
+      ]);
+      expect(s.lines.map((l) => l.amountSen), [-2000, 100000]);
+      expect(s.balancesAddUp, isTrue);
+    });
+
+    test('a misread balance is caught', () {
+      final s = parseStatement([
+        'OPENING BALANCE  100.00',
+        '01/11/26  A  20.00-  80.00',
+        '02/11/26  B  5.00-  70.00',
+      ]);
+      expect(s.balancesAddUp, isFalse);
+    });
+  });
+
+  group('reconcile', () {
+    final st = parseStatement(rows);
+    const acc = 'mbb';
+    CashEntry ex(
+      int sen,
+      DateTime t, {
+      String note = '',
+      String cat = 'makan',
+    }) => CashEntry(
+      type: EntryType.expense,
+      amountSen: sen,
+      accountId: acc,
+      categoryId: cat,
+      note: note,
+      time: t,
+    );
+    final hire = ex(
+      43100,
+      DateTime(2026, 10, 2, 9),
+      note: 'Myvi',
+      cat: 'kereta',
+    );
+    final cafe = ex(2800, DateTime(2026, 10, 10, 20), note: 'makan malam');
+    final grocer = ex(108620, DateTime(2026, 10, 20), note: 'barang dapur');
+    final other = ex(1500, DateTime(2026, 10, 15), note: 'tunai');
+    final elsewhere = CashEntry(
+      type: EntryType.expense,
+      amountSen: 744,
+      accountId: 'cimb',
+      categoryId: 'x',
+      time: DateTime(2026, 10, 5),
+    );
+    final r = reconcile(st, [hire, cafe, grocer, other, elsewhere], acc);
+
+    test('matched, differs, missing, extra', () {
+      expect(r.lines.map((l) => l.state), [
+        LineState.missing, // +600 transfer in: not entered
+        LineState.matched, // hire purchase
+        LineState.missing, // Korban goal (the 7.44 is on another account)
+        LineState.differs, // cafe 28.50 vs 28.00
+        LineState.matched, // grocer, one day apart
+      ]);
+      expect(r.lines[1].entry, hire);
+      expect(r.lines[3].entry, cafe);
+      expect(r.extra, [other]);
+    });
+
+    test('merchant into note, category guess', () {
+      expect(
+        noteWithMerchant('barang dapur', 'Jaya Grocer'),
+        'barang dapur · Jaya Grocer',
+      );
+      expect(noteWithMerchant('', 'Jaya Grocer'), 'Jaya Grocer');
+      expect(
+        noteWithMerchant('Jaya Grocer Cyberjaya', 'jaya grocer'),
+        'Jaya Grocer Cyberjaya',
+      );
+      final past = [
+        ex(100, DateTime(2026, 9, 1), note: 'Sri Delima', cat: 'makan'),
+        ex(100, DateTime(2026, 9, 2), note: 'sri delima cafe', cat: 'makan'),
+        ex(100, DateTime(2026, 9, 3), note: 'sri kembangan', cat: 'kereta'),
+      ];
+      expect(guessCategory('Sri Delima Cafe', past)?.$1, 'makan');
+      expect(guessCategory('Unknown Shop', past), isNull);
+    });
+  });
+}

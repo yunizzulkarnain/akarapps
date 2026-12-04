@@ -11,7 +11,7 @@ import 'package:akarapps/features/cash/services/cash_book.dart';
 import 'package:akarapps/features/cash/services/cash_widget_sync.dart';
 import 'package:akarapps/features/cash/services/money_manager_import.dart';
 import 'package:akarapps/features/cash/services/receipts.dart';
-import 'package:excel/excel.dart' as xl;
+import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -277,30 +277,24 @@ void main() {
     });
 
     test('a real .xlsx file parses in the background isolate', () async {
-      final book = xl.Excel.createExcel();
-      final sheet = book.getDefaultSheet()!;
-      book.appendRow(sheet, [for (final c in h) xl.TextCellValue(c)]);
-      book.appendRow(sheet, [
-        xl.DateTimeCellValue(
-          year: 2026,
-          month: 11,
-          day: 29,
-          hour: 12,
-          minute: 2,
-        ),
-        xl.TextCellValue('CIMBSA'),
-        xl.TextCellValue('Makan'),
-        xl.TextCellValue('Rarau'),
-        xl.TextCellValue(''),
-        const xl.DoubleCellValue(30.5),
-        xl.TextCellValue('Expense'),
-        xl.TextCellValue(''),
-        xl.TextCellValue(''),
-        xl.TextCellValue('30.5'),
-        xl.TextCellValue('MYR'),
-        const xl.DoubleCellValue(30.5),
-      ]);
-      final bytes = Uint8List.fromList(book.encode()!);
+      // A minimal .xlsx made by hand: texts inline, the date as an Excel
+      // day number with a date style (46355.835... = 29 Nov 2026 12:02).
+      String cell(String ref, Object v) => v is String
+          ? '<c r="$ref" t="inlineStr"><is><t>$v</t></is></c>'
+          : '<c r="$ref"${ref.startsWith('A') ? ' s="1"' : ''}><v>$v</v></c>';
+      String row(int n, List<Object> vals) =>
+          '<row r="$n">${[for (var i = 0; i < vals.length; i++) cell('${String.fromCharCode(65 + i)}$n', vals[i])].join()}</row>';
+      final serial = 46355 + (12 * 60 + 2) / 1440;
+      final xml = <String, String>{
+        'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        'xl/styles.xml': '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="22"/></cellXfs></styleSheet>',
+        'xl/worksheets/sheet1.xml':
+            '<worksheet><sheetData>${row(1, h)}${row(2, [serial, 'CIMBSA', 'Makan', 'Rarau', '', 30.5, 'Expense', '', '', '30.5', 'MYR', 30.5])}</sheetData></worksheet>',
+      };
+      final zip = Archive();
+      xml.forEach((name, text) => zip.add(ArchiveFile.string(name, text)));
+      final bytes = Uint8List.fromList(ZipEncoder().encode(zip));
       final fresh = CashBook.fresh();
       final r = await parseInBackground(
         bytes,

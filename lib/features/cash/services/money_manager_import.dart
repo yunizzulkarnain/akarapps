@@ -1,9 +1,10 @@
+import 'xlsx_reader.dart';
+
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../models/cash_models.dart';
@@ -28,25 +29,8 @@ class MoneyManagerImport {
   );
 
   /// Excel file bytes -> plain rows (String, num, DateTime or null).
-  static List<List<Object?>> rowsFromXlsx(Uint8List bytes) {
-    final book = xl.Excel.decodeBytes(bytes);
-    final sheet = book.tables.values.first;
-    return [
-      for (final row in sheet.rows)
-        [
-          for (final cell in row)
-            switch (cell?.value) {
-              null => null,
-              xl.TextCellValue(:final value) => value.text ?? '',
-              xl.IntCellValue(:final value) => value,
-              xl.DoubleCellValue(:final value) => value,
-              final xl.DateTimeCellValue v => v.asDateTimeLocal(),
-              final xl.DateCellValue v => DateTime(v.year, v.month, v.day),
-              final other => other.toString(),
-            },
-        ],
-    ];
-  }
+  static List<List<Object?>> rowsFromXlsx(Uint8List bytes) =>
+      readXlsxRows(bytes);
 
   /// Plain rows (first row = headers) -> AkarCash data.
   /// [existing] accounts/categories are reused when the name matches,

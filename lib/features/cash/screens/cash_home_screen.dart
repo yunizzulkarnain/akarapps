@@ -12,6 +12,8 @@ import '../services/cash_book.dart';
 import '../../../app/about_screen.dart';
 import '../../../app/language_picker.dart';
 import '../cloud/cash_cloud.dart';
+import '../cloud/cash_inbox.dart';
+import 'inbox_screen.dart';
 import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'cloud_screen.dart';
@@ -35,6 +37,7 @@ class CashHomeScreen extends StatefulWidget {
 class _CashHomeScreenState extends State<CashHomeScreen> {
   CashBook? _book;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  int _tab = 0; // bottom bar: 0 entries, 1 accounts, 2 categories
 
   @override
   void initState() {
@@ -48,6 +51,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       CashCloud.instance.syncNow(b).then((_) {
         if (mounted) setState(() {});
       });
+      if (!kIsWeb) CashInbox.instance.refreshQuietly();
     });
   }
 
@@ -63,24 +67,58 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final book = _book;
+    // Bottom bar: Transactions, Accounts, Categories. The other two tabs
+    // are their own screens (with their own top bar).
+    final bottomBar = NavigationBar(
+      selectedIndex: _tab,
+      onDestinationSelected: (i) => setState(() => _tab = i),
+      height: 64,
+      destinations: [
+        NavigationDestination(
+          icon: const Icon(Icons.receipt_long_outlined),
+          selectedIcon: const Icon(Icons.receipt_long),
+          label: tr('Transactions', 'Transaksi'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.account_balance_wallet_outlined),
+          selectedIcon: const Icon(Icons.account_balance_wallet),
+          label: tr('Accounts', 'Akaun'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.category_outlined),
+          selectedIcon: const Icon(Icons.category),
+          label: tr('Categories', 'Kategori'),
+        ),
+      ],
+    );
+    if (_tab != 0) {
+      return Scaffold(
+        body: _tab == 1 ? const AccountsScreen() : const CategoriesScreen(),
+        bottomNavigationBar: bottomBar,
+      );
+    }
     return Scaffold(
+      bottomNavigationBar: bottomBar,
       appBar: AppBar(
         title: const Text('AkarCash'),
         actions: [
+          if (!kIsWeb)
+            ValueListenableBuilder(
+              valueListenable: CashInbox.instance.count,
+              builder: (context, n, _) => IconButton(
+                tooltip: tr('Inbox', 'Peti masuk'),
+                icon: Badge(
+                  isLabelVisible: n > 0,
+                  label: Text('$n'),
+                  child: const Icon(Icons.inbox_outlined),
+                ),
+                onPressed: () => _go(const InboxScreen()),
+              ),
+            ),
           IconButton(
             tooltip: tr('Stats', 'Statistik'),
             icon: const Icon(Icons.pie_chart_outline),
             onPressed: () => _go(const StatsScreen()),
-          ),
-          IconButton(
-            tooltip: tr('Accounts', 'Akaun'),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            onPressed: () => _go(const AccountsScreen()),
-          ),
-          IconButton(
-            tooltip: tr('Categories', 'Kategori'),
-            icon: const Icon(Icons.category_outlined),
-            onPressed: () => _go(const CategoriesScreen()),
           ),
           PopupMenuButton<String>(
             onSelected: (v) => v == 'lang'
@@ -222,6 +260,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             _total(tr('Net', 'Baki'), totals.netSen, null),
           ],
         ),
+        _inboxCard(),
         _billsCard(book),
         const Divider(height: 16),
         Expanded(
@@ -247,6 +286,34 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// "Inbox: 2 to check" while statements wait; hidden when empty.
+  Widget _inboxCard() {
+    if (kIsWeb) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: CashInbox.instance.count,
+      builder: (context, n, _) => n == 0
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.inbox,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  title: Text(
+                    tr('Inbox: $n to check', 'Peti masuk: $n untuk disemak'),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _go(const InboxScreen()),
+                ),
+              ),
+            ),
     );
   }
 

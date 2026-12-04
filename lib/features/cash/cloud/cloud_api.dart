@@ -101,6 +101,24 @@ class CloudApi {
     }
   }
 
+  // ---- Inbox: emails from the Gmail script (bank statements) ----
+
+  Future<List<Map<String, dynamic>>> inbox({String status = 'new'}) async =>
+      ((await _send('GET', '/inbox?status=$status'))['items'] as List)
+          .cast<Map<String, dynamic>>();
+
+  Future<Uint8List> inboxFile(String id, int n) async {
+    final res = await _http
+        .get(Uri.parse('$baseUrl/inbox/$id/file/$n'), headers: _auth)
+        .timeout(const Duration(minutes: 2));
+    if (res.statusCode != 200) throw CloudError(res.statusCode, res.body);
+    return res.bodyBytes;
+  }
+
+  /// done / ignored also deletes the attachments on the server.
+  Future<void> setInboxStatus(String id, String status) =>
+      _send('POST', '/inbox/$id/status', {'status': status});
+
   Future<Map<String, String>> getMeta() async =>
       (await _send('GET', '/meta')).cast<String, String>();
 

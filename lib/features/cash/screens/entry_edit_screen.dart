@@ -34,7 +34,12 @@ class EntryEditScreen extends StatefulWidget {
     this.presetCategoryId,
     this.payBill,
     this.presetTime,
+    this.draft,
   });
+
+  /// A new entry filled in for the user to check (e.g. a bank statement
+  /// line from the Inbox). Saved as new; [entry] is for editing.
+  final CashEntry? draft;
 
   @override
   State<EntryEditScreen> createState() => _EntryEditScreenState();
@@ -60,7 +65,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   void initState() {
     super.initState();
     CashBook.open().then((book) {
-      final e = widget.entry;
+      final e = widget.entry ?? widget.draft;
       setState(() {
         _book = book;
         if (e != null) {
@@ -78,6 +83,9 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           _desc.text = e.description;
           _files = [...e.files];
           _billId = e.billId;
+          if (widget.draft != null && book.accountById(e.accountId) == null) {
+            _accountId = book.accounts.isEmpty ? null : book.accounts.first.id;
+          }
         } else {
           final last = book.accountById(book.lastAccountId);
           _accountId = last != null && !last.deleted
