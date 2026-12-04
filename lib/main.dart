@@ -150,7 +150,12 @@ class _AkarAppsState extends State<AkarApps> {
                 ),
               ),
             )
-          : null,
+          // Phone: Android draws its own buttons over the app's bottom
+          // edge (edge-to-edge), so keep every screen above them.
+          : (context, child) => ColoredBox(
+              color: Theme.of(context).colorScheme.surface,
+              child: SafeArea(top: false, child: child!),
+            ),
     );
   }
 }
