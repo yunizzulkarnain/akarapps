@@ -52,6 +52,19 @@ Future<void> _startCrashReports() async {
   };
 }
 
+/// Screen changes without snapshot images. Android's default transition
+/// takes a picture of each screen to animate it; on some phones (Redmi,
+/// Android 16, OpenGL) Flutter's graphics engine crashes making that picture
+/// (impeller BlitCopyBufferToTexture via CreateSnapshotSurface), which was
+/// the "AkarApps has stopped" when opening a screen, e.g. from the widget.
+const _noSnapshots = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
+      allowSnapshotting: false,
+    ),
+  },
+);
+
 /// Old-wood brown from the logo, used to colour the whole app.
 const _wood = Color(0xFF7A4A24);
 
@@ -128,11 +141,16 @@ class _AkarAppsState extends State<AkarApps> {
     return MaterialApp(
       navigatorKey: _nav,
       title: _webModule?.title ?? 'AkarApps',
-      theme: ThemeData(colorSchemeSeed: _wood, useMaterial3: true),
+      theme: ThemeData(
+        colorSchemeSeed: _wood,
+        useMaterial3: true,
+        pageTransitionsTheme: _noSnapshots,
+      ),
       darkTheme: ThemeData(
         colorSchemeSeed: _wood,
         brightness: Brightness.dark,
         useMaterial3: true,
+        pageTransitionsTheme: _noSnapshots,
       ),
       // The web version opens one module on its own, picked by the
       // address: akarapps.pages.dev/akar-cash/ or /akar-keluarga/.
