@@ -27,10 +27,11 @@ class MainActivity : FlutterActivity() {
                     }
                     "testNativeCrash" -> {
                         result.success(null)
-                        // SIGSEGV (11) to ourselves: what a C/C++ memory error
-                        // raises; caught by Crashlytics NDK and Android.
+                        // SIGABRT (6) to ourselves: a native crash, caught by
+                        // Crashlytics NDK and Android. (A self-sent SIGSEGV
+                        // got stuck in Android's signal chain: a freeze.)
                         android.os.Handler(mainLooper).postDelayed({
-                            android.os.Process.sendSignal(android.os.Process.myPid(), 11)
+                            android.os.Process.sendSignal(android.os.Process.myPid(), 6)
                         }, 200)
                     }
                     else -> result.notImplemented()

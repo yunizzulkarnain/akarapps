@@ -180,6 +180,21 @@ void main() {
     expect(back.updatedAt, e.updatedAt);
   });
 
+  test('saves at the same moment do not clash', () async {
+    final dir = await Directory.systemTemp.createTemp('akarcash');
+    final file = File('${dir.path}/akarcash.json');
+    final book = await CashBook.loadFrom(file);
+    final acc = book.accounts.first.id;
+    // Many saves at once (sync, a receipt, an entry...) used to fail with
+    // "Cannot rename ... .tmp".
+    await Future.wait([
+      for (var i = 0; i < 20; i++)
+        book.putEntry(spend(100 + i, DateTime.now(), acc: acc)),
+    ]);
+    final again = await CashBook.loadFrom(file);
+    expect(again.entries.length, 20);
+  });
+
   test('book saves to a file, loads back, and hides deleted items', () async {
     final dir = await Directory.systemTemp.createTemp('akarcash');
     final file = File('${dir.path}/akarcash.json');

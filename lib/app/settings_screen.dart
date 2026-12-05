@@ -179,8 +179,8 @@ class SettingsScreen extends StatelessWidget {
               title: Text(tr('Test: native crash', 'Ujian: ranap native')),
               subtitle: Text(
                 tr(
-                  'C/C++ signal (SIGSEGV), like the Flutter engine crash. The app closes.',
-                  'Isyarat C/C++ (SIGSEGV), seperti ranap enjin Flutter. Aplikasi akan tutup.',
+                  'C/C++ signal (SIGABRT), like a crash in the Flutter engine. The app closes.',
+                  'Isyarat C/C++ (SIGABRT), seperti ranap dalam enjin Flutter. Aplikasi akan tutup.',
                 ),
               ),
               onTap: () => _testCrash(context, 'testNativeCrash'),

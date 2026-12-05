@@ -157,7 +157,19 @@ class CashBook {
     onLocalChange?.call();
   }
 
-  Future<void> _save() async {
+  /// Saves run one after another. Two at once (e.g. a receipt added while
+  /// sync saves) both wrote the same .tmp file; the first rename took it
+  /// and the second failed ("Cannot rename ... .tmp", seen in a crash
+  /// report). Each save in the queue writes the book as it is then.
+  Future<void> _saving = Future.value();
+
+  Future<void> _save() {
+    final next = _saving.then((_) => _write(), onError: (_) => _write());
+    _saving = next.then<void>((_) {}, onError: (_) {});
+    return next;
+  }
+
+  Future<void> _write() async {
     final file = _file;
     if (file == null) {
       changes.value++;
