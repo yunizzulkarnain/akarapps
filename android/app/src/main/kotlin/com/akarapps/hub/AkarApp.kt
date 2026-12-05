@@ -96,6 +96,13 @@ object CrashStore {
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> "exit-native"
                 ApplicationExitInfo.REASON_ANR -> "exit-anr"
                 ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "exit-init"
+                // Killed by a signal without a crash record (e.g. a signal
+                // sent to the app, like the SIGABRT test), or by the system
+                // for using too much, or because something it needs died.
+                ApplicationExitInfo.REASON_SIGNALED -> "exit-signal"
+                ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "exit-resources"
+                ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "exit-dependency"
+                ApplicationExitInfo.REASON_OTHER -> "exit-other"
                 else -> continue
             }
             val sb = StringBuilder()
