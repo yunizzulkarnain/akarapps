@@ -39,6 +39,18 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/akarapps-release.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
       - run: flutter build apk --release --build-number=${{ github.run_number }}
+      # Crashlytics NDK symbols: the unstripped libflutter.so for this exact
+      # engine (Flutter publishes it per engine version), then upload them so
+      # native crashes show function names. Never fails the build.
+      - name: Upload native crash symbols to Crashlytics
+        continue-on-error: true
+        run: |
+          ENGINE=$(cat "$FLUTTER_ROOT/bin/internal/engine.version")
+          mkdir -p build/native-symbols/arm64-v8a
+          curl -sSfL -o "$RUNNER_TEMP/sym.zip" \
+            "https://storage.googleapis.com/flutter_infra_release/flutter/$ENGINE/android-arm64-release/symbols.zip"
+          unzip -o -q "$RUNNER_TEMP/sym.zip" libflutter.so -d build/native-symbols/arm64-v8a
+          cd android && ./gradlew :app:uploadCrashlyticsSymbolFileRelease --stacktrace
       # Google sign-in needs the signing key's SHA-1 (not secret).
       - name: Show signing fingerprint
         run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA-1|SHA-256" || true

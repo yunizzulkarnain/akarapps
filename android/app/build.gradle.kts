@@ -56,6 +56,18 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            // Crashlytics NDK: native (C/C++) crashes. Symbol files turn the
+            // addresses in a native crash into function names. The engine
+            // ships libflutter.so stripped, so CI downloads the matching
+            // unstripped copy into build/native-symbols (see build-apk.yml)
+            // and runs uploadCrashlyticsSymbolFileRelease.
+            (this as org.gradle.api.plugins.ExtensionAware).extensions.configure(
+                com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension::class.java,
+            ) {
+                nativeSymbolUploadEnabled = true
+                val symbols = rootProject.file("../build/native-symbols")
+                if (symbols.exists()) unstrippedNativeLibsDir = symbols
+            }
         }
     }
 }
@@ -71,6 +83,10 @@ flutter {
 }
 
 dependencies {
+    // Crashlytics for native crashes (the Flutter plugin covers Dart and
+    // Java/Kotlin only). Same Firebase BoM as the firebase_core plugin.
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-crashlytics-ndk")
     // Needed by flutter_local_notifications (scheduled reminders).
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
