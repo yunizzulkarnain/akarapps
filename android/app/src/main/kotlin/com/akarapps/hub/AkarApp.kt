@@ -42,7 +42,7 @@ class AkarApp : Application() {
 object CrashStore {
     private const val PREFS = "akar_crash"
     private const val LAST_EXIT = "last_exit_time"
-    private const val BACKFILL = "native_backfill_v2"
+    private const val BACKFILL = "native_backfill_v3"
 
     private fun dir(context: Context) = File(context.filesDir, "crashes").apply { mkdirs() }
 
@@ -82,10 +82,10 @@ object CrashStore {
         }
         val out = mutableListOf<Map<String, Any>>()
         var newest = since
-        // Once: send native crashes of the last 3 days again, now with their
+        // Once: send native crashes of the last 7 days again, now with their
         // details (earlier versions sent only "crash").
         val backfill = since != 0L && !prefs.getBoolean(BACKFILL, false)
-        val backfillFrom = System.currentTimeMillis() - 3 * 86_400_000L
+        val backfillFrom = System.currentTimeMillis() - 7 * 86_400_000L
         for (e in list) {
             val again = backfill && e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE &&
                 e.timestamp > backfillFrom
@@ -236,7 +236,8 @@ object Tombstone {
             val (f, w) = t.tag()
             when {
                 f == 2 && w == 2 -> out.append("thread: ${t.string()} ($tid)\n")
-                f == 5 && w == 2 && frameNo < 40 -> { // BacktraceFrame
+                // current_backtrace = 4 (5 is memory_dump).
+                f == 4 && w == 2 && frameNo < 40 -> { // BacktraceFrame
                     val fr = t.bytes()
                     var relPc = 0L; var fn = ""; var off = 0L; var file = ""; var build = ""
                     while (fr.more()) {
