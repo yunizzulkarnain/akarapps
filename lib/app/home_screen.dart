@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'about_screen.dart';
 import 'lang.dart';
-import 'language_picker.dart';
+import 'settings_screen.dart';
 import 'modules.dart';
 
 /// AkarApps home: a grid with one tile per module.
@@ -30,17 +29,12 @@ class HomeScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            tooltip: tr('About', 'Tentang'),
-            icon: const Icon(Icons.info_outline),
+            tooltip: tr('Settings', 'Tetapan'),
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AboutScreen()),
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
-          ),
-          IconButton(
-            tooltip: tr('Language', 'Bahasa'),
-            icon: const Icon(Icons.translate),
-            onPressed: () => pickLanguage(context),
           ),
         ],
       ),

@@ -18,6 +18,21 @@ class MainActivity : FlutterActivity() {
                         result.error("crash", e.toString(), null)
                     }
                     "device" -> result.success("${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}")
+                    // Settings > Diagnostics: crash on purpose to check the reports.
+                    "testJavaCrash" -> {
+                        result.success(null)
+                        android.os.Handler(mainLooper).post {
+                            throw RuntimeException("Test Android crash from Settings")
+                        }
+                    }
+                    "testNativeCrash" -> {
+                        result.success(null)
+                        // SIGSEGV (11) to ourselves: what a C/C++ memory error
+                        // raises; caught by Crashlytics NDK and Android.
+                        android.os.Handler(mainLooper).postDelayed({
+                            android.os.Process.sendSignal(android.os.Process.myPid(), 11)
+                        }, 200)
+                    }
                     else -> result.notImplemented()
                 }
             }

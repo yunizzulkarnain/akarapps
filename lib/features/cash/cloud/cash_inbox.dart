@@ -180,6 +180,13 @@ class CashInbox {
     ];
   }
 
+  Future<void> forgetPasswords() async {
+    final all = await _storage.readAll();
+    for (final k in all.keys) {
+      if (k.startsWith('inbox_pw:')) await _storage.delete(key: k);
+    }
+  }
+
   /// Every PDF password saved on this phone (an uploaded statement tries
   /// them before asking).
   Future<List<String>> allPasswords() async {

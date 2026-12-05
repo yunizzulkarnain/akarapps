@@ -9,8 +9,7 @@ import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
-import '../../../app/about_screen.dart';
-import '../../../app/language_picker.dart';
+import '../../../app/settings_screen.dart';
 import '../cloud/cash_cloud.dart';
 import '../cloud/cash_inbox.dart';
 import 'inbox_screen.dart';
@@ -18,7 +17,6 @@ import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
-import 'import_screen.dart';
 import 'bills_screen.dart';
 import 'search_screen.dart';
 import 'stats_screen.dart';
@@ -127,36 +125,19 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             onPressed: () => _go(const StatsScreen()),
           ),
           PopupMenuButton<String>(
-            onSelected: (v) => v == 'lang'
-                ? pickLanguage(context)
-                : _go(switch (v) {
-                    'cloud' => const CloudScreen(),
-                    'about' => const AboutScreen(),
-                    'bills' => BillsScreen(month: _month),
-                    _ => const ImportScreen(),
-                  }),
+            onSelected: (v) => _go(
+              v == 'bills'
+                  ? BillsScreen(month: _month)
+                  : const SettingsScreen(),
+            ),
             itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'lang',
-                child: Text(tr('Language', 'Bahasa')),
-              ),
-              PopupMenuItem(
-                value: 'cloud',
-                child: Text(tr('Cloud & Sync', 'Awan & Sync')),
-              ),
-              PopupMenuItem(
-                value: 'import',
-                child: Text(
-                  tr('Import from Money Manager', 'Import dari Money Manager'),
-                ),
-              ),
               PopupMenuItem(
                 value: 'bills',
                 child: Text(tr('Monthly payments', 'Bayaran bulanan')),
               ),
               PopupMenuItem(
-                value: 'about',
-                child: Text(tr('About', 'Tentang')),
+                value: 'settings',
+                child: Text(tr('Settings', 'Tetapan')),
               ),
             ],
           ),
