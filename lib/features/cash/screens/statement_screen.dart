@@ -258,7 +258,12 @@ class _StatementScreenState extends State<StatementScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                 child: Text(
-                  _st.balancesAddUp
+                  _st.lines.every((l) => l.balanceSen == null)
+                      ? tr(
+                          '${_st.lines.length} lines read (no balances on screenshots: check Missing and the list at the bottom).',
+                          '${_st.lines.length} baris dibaca (tiada baki pada tangkapan skrin: semak Tiada dan senarai di bawah).',
+                        )
+                      : _st.balancesAddUp
                       ? tr(
                           '✓ All ${_st.lines.length} lines read; balances add up.',
                           '✓ Semua ${_st.lines.length} baris dibaca; baki sepadan.',

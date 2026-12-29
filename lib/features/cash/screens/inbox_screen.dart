@@ -7,6 +7,11 @@ import '../../../app/lang.dart';
 import '../../../app/crash_report.dart';
 import '../cloud/cash_inbox.dart';
 import '../statements/pdf_rows.dart';
+import '../statements/screenshot_ocr_stub.dart'
+    if (dart.library.io) '../statements/screenshot_ocr.dart';
+
+import 'package:image_picker/image_picker.dart';
+
 import '../statements/statement_parser.dart';
 import 'statement_screen.dart';
 
@@ -73,8 +78,80 @@ class _InboxScreenState extends State<InboxScreen> {
     }
   }
 
-  /// A PDF from the phone (bank app download, WhatsApp, Drive...).
+  /// Upload: a PDF statement, or screenshots of the bank app's history.
   Future<void> _upload() async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: Text(tr('PDF statement', 'Penyata PDF')),
+              onTap: () => Navigator.pop(c, 'pdf'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.screenshot_outlined),
+              title: Text(
+                tr(
+                  'Screenshots of the bank app',
+                  'Tangkapan skrin aplikasi bank',
+                ),
+              ),
+              subtitle: Text(
+                tr(
+                  'Pick one or more, in order. Read on this phone.',
+                  'Pilih satu atau lebih, ikut urutan. Dibaca di telefon ini.',
+                ),
+              ),
+              onTap: () => Navigator.pop(c, 'shots'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (pick == 'pdf') return _uploadPdf();
+    if (pick == 'shots') return _uploadShots();
+  }
+
+  Future<void> _uploadShots() async {
+    final nav = Navigator.of(context);
+    try {
+      final shots = await ImagePicker().pickMultiImage();
+      if (shots.isEmpty) return;
+      _snack(tr('Reading screenshots...', 'Membaca tangkapan skrin...'));
+      final rows = await screenshotRows([for (final x in shots) x.path]);
+      final st = parseScreenshotRows(rows);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      if (st.lines.isEmpty) {
+        await _offerSend(rows);
+        return;
+      }
+      final record = await nav.push<StatementRecord>(
+        MaterialPageRoute(
+          builder: (_) => StatementScreen(
+            from: st.bank.isEmpty
+                ? tr('Screenshots', 'Tangkapan skrin')
+                : st.bank,
+            senderKey: 'shots-${st.bank}',
+            source: 'screenshots',
+            statement: st,
+          ),
+        ),
+      );
+      if (record != null) {
+        await _inbox.record(record);
+        if (mounted) setState(() {});
+      }
+    } catch (e) {
+      _snack('${tr('Could not read', 'Tidak dapat baca')}: $e');
+    }
+  }
+
+  /// A PDF from the phone (bank app download, WhatsApp, Drive...).
+  Future<void> _uploadPdf() async {
     try {
       // Any type: "pdf only" hides files from WhatsApp/Drive on some phones.
       final picked = await FilePicker.pickFiles(type: FileType.any);
@@ -131,42 +208,7 @@ class _InboxScreenState extends State<InboxScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (st.lines.isEmpty) {
       final read = rows;
-      // Offer to send what the reader saw, to fix it for this layout.
-      final send = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(tr('Layout not known yet', 'Format belum dikenali')),
-          content: Text(
-            tr(
-              'Read ${read.length} lines but no transactions. Send the text the '
-                  'app read to your own AkarCash crash log, so the reader can '
-                  'be fixed for this statement?',
-              '${read.length} baris dibaca tetapi tiada transaksi. Hantar teks '
-                  'yang dibaca ke log ranap AkarCash anda sendiri, supaya '
-                  'pembaca boleh dibaiki untuk penyata ini?',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(tr('No', 'Tidak')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(tr('Send', 'Hantar')),
-            ),
-          ],
-        ),
-      );
-      if (send == true) {
-        await CrashReport.record(
-          'Statement not read (${read.length} lines)\n${read.take(300).join('\n')}',
-          null,
-          kind: 'statement',
-        );
-        await CrashReport.upload();
-        if (mounted) _snack(tr('Sent. Thank you!', 'Dihantar. Terima kasih!'));
-      }
+      await _offerSend(read);
       return null;
     }
     // An upload remembers its account by bank: "upload-Maybank".
@@ -186,6 +228,46 @@ class _InboxScreenState extends State<InboxScreen> {
       if (mounted) setState(() {});
     }
     return record;
+  }
+
+  /// Nothing understood: offer to send the text that was read (to our own
+  /// crash log) so the reader can be fixed for this layout.
+  Future<void> _offerSend(List<String> read) async {
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Layout not known yet', 'Format belum dikenali')),
+        content: Text(
+          tr(
+            'Read ${read.length} lines but no transactions. Send the text the '
+                'app read to your own AkarCash crash log, so the reader can '
+                'be fixed for this statement?',
+            '${read.length} baris dibaca tetapi tiada transaksi. Hantar teks '
+                'yang dibaca ke log ranap AkarCash anda sendiri, supaya '
+                'pembaca boleh dibaiki untuk penyata ini?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(tr('No', 'Tidak')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(tr('Send', 'Hantar')),
+          ),
+        ],
+      ),
+    );
+    if (send == true) {
+      await CrashReport.record(
+        'Statement not read (${read.length} lines)\n${read.take(300).join('\n')}',
+        null,
+        kind: 'statement',
+      );
+      await CrashReport.upload();
+      if (mounted) _snack(tr('Sent. Thank you!', 'Dihantar. Terima kasih!'));
+    }
   }
 
   Future<String?> _askPassword(String name, {required bool wrong}) {

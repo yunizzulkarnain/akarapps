@@ -60,6 +60,7 @@ dependencies:
   archive: ^4.0.9
   xml: ^6.6.1
   pdfrx_engine: ^0.10.0
+  google_mlkit_text_recognition: ^1.0.3
 
 dev_dependencies:
   flutter_test:

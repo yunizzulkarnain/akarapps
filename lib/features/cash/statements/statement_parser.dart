@@ -325,6 +325,8 @@ String bankOf(List<String> rows) {
     ('AMBANK', 'AmBank'),
     ('BANK RAKYAT', 'Bank Rakyat'),
     ('MANULIFE', 'Manulife'),
+    ('TNG CARD', 'TnG'),
+    ('TOUCH', 'TnG'),
   ]) {
     if (top.contains(k)) return name;
   }
@@ -352,8 +354,18 @@ String merchantOf(String desc, List<String> details) {
   }
 
   for (final d in details) {
-    // Trailing "*", and a leading date-number like "20261226PLUS TOLL".
+    // Payment-type words in front ("DUITNOW QR CUBEBISTRO", bank apps),
+    // a QR reference after the name, a trailing "*", and a leading
+    // date-number like "20261226PLUS TOLL".
     var s = d
+        .replaceFirst(
+          RegExp(
+            r'^(DUITNOW QR|MAE QR|DUITNOW TO ACCOUNT|MBB CT-?|IBK FUND TFR (TO|FR) A/C)\s+',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceFirst(RegExp(r'\*?\s*QR\d+\s*$'), '')
         .replaceAll(RegExp(r'\s*\*+\s*$'), '')
         .replaceFirst(RegExp(r'^\d{6,}(?=[A-Za-z])'), '')
         .trim();
@@ -373,4 +385,116 @@ String _tidy(String s) {
       .split(' ')
       .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
       .join(' ');
+}
+
+/// Bank-app screenshots (rows from rowsFromBoxes, several screenshots in
+/// order): no balances, so only the list of transactions.
+/// - The date is a heading over its items (Maybank app: "20 Dec 2026") or a
+///   line inside the item (TnG app: "16/12/2026 18:22:27").
+/// - Amounts look like "-RM 51.00" (out) or "RM 100.00" (in); "+RM" too.
+/// - Items overlapping between two screenshots are counted once.
+Statement parseScreenshotRows(List<String> rows) {
+  final amountRe = RegExp(
+    r'([+-−])?\s?RM\s?((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})',
+  );
+  final dateRe = RegExp(
+    r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b|\b(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})\b',
+  );
+  DateTime? dateOf(String s) {
+    final m = dateRe.firstMatch(s);
+    if (m == null) return null;
+    if (m.group(1) != null) {
+      final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+      return DateTime(int.parse(m.group(3)!), mo, d);
+    }
+    final mo = _months.indexOf(m.group(5)!.toUpperCase()) + 1;
+    if (mo == 0) return null;
+    return DateTime(int.parse(m.group(6)!), mo, int.parse(m.group(4)!));
+  }
+
+  // Blocks: rows between blank rows.
+  final blocks = <List<String>>[];
+  var cur = <String>[];
+  for (final r in rows) {
+    if (r.trim().isEmpty) {
+      if (cur.isNotEmpty) blocks.add(cur);
+      cur = [];
+    } else {
+      cur.add(r.trim());
+    }
+  }
+  if (cur.isNotEmpty) blocks.add(cur);
+
+  DateTime? heading;
+  final seen = <String>{};
+  final lines = <StatementLine>[];
+  for (final block in blocks) {
+    // A block may hold a date heading and the first item under it.
+    final parts = <List<String>>[];
+    var part = <String>[];
+    for (final r in block) {
+      final isHeading =
+          dateOf(r) != null &&
+          !amountRe.hasMatch(r) &&
+          r.replaceAll(dateRe, '').trim().length < 3;
+      if (isHeading && part.isEmpty && block.length > 1) {
+        heading = dateOf(r);
+        continue;
+      }
+      part.add(r);
+    }
+    // Two amounts in one block (no clear gap between items): one item per
+    // amount row, with the rows around it until the next amount.
+    final amountRows = [
+      for (var i = 0; i < part.length; i++)
+        if (amountRe.hasMatch(part[i])) i,
+    ];
+    if (amountRows.length > 1) {
+      for (var k = 0; k < amountRows.length; k++) {
+        final from = k == 0 ? 0 : amountRows[k];
+        final to = k == amountRows.length - 1 ? part.length : amountRows[k + 1];
+        parts.add(part.sublist(from, to));
+      }
+    } else {
+      parts.add(part);
+    }
+    for (final p in parts) {
+      final text = p.join('  ');
+      final am = amountRe.allMatches(text).toList();
+      if (am.length != 1) {
+        // A lone date row is a heading for what follows.
+        final d = dateOf(text);
+        if (am.isEmpty &&
+            d != null &&
+            text.replaceAll(dateRe, '').trim().length < 3) {
+          heading = d;
+        }
+        continue;
+      }
+      final m = am.single;
+      final date = dateOf(text.replaceRange(m.start, m.end, '')) ?? heading;
+      if (date == null) continue;
+      var sen = (double.parse(m.group(2)!.replaceAll(',', '')) * 100).round();
+      final sign = m.group(1);
+      if (sign == '-' || sign == '−') sen = -sen;
+      final descRows = [
+        for (final r in p)
+          r
+              .replaceAll(amountRe, '')
+              .replaceAll(
+                RegExp(r'\b\d{1,2}/\d{1,2}/\d{4}( \d{1,2}:\d{2}(:\d{2})?)?'),
+                '',
+              )
+              .trim()
+              .replaceAll(RegExp(r'\s{2,}'), ' '),
+      ]..removeWhere((r) => r.isEmpty);
+      final desc = descRows.isEmpty ? '' : descRows.first;
+      final key = '${date.toIso8601String()}|$sen|${descRows.join('|')}';
+      if (!seen.add(key)) continue; // same item on two screenshots
+      lines.add(StatementLine(date, desc, descRows, sen, null));
+    }
+  }
+  lines.sort((a, b) => a.date.compareTo(b.date));
+  return Statement('', null, null, null, lines, bank: bankOf(rows));
 }
