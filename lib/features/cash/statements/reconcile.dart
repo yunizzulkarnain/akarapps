@@ -141,3 +141,49 @@ String noteWithMerchant(String note, String merchant) {
   if (counts.isEmpty) return null;
   return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
 }
+
+/// Bank balance against AkarCash's, at the start and the end of a
+/// statement. A gap already there at the start came from an earlier month
+/// (or a wrong opening balance); the change in the gap is this month's.
+class BalanceGap {
+  final int? bankStart, bankEnd; // null when the statement does not print it
+  final int mineStart, mineEnd;
+  BalanceGap(this.bankStart, this.bankEnd, this.mineStart, this.mineEnd);
+
+  int? get startGap => bankStart == null ? null : bankStart! - mineStart;
+  int? get endGap => bankEnd == null ? null : bankEnd! - mineEnd;
+
+  /// What this statement's month added to the gap.
+  int? get thisMonth =>
+      startGap == null || endGap == null ? null : endGap! - startGap!;
+}
+
+BalanceGap balanceGap(
+  Statement st,
+  Iterable<CashEntry> entries,
+  CashAccount account,
+) {
+  int mineBefore(DateTime t) {
+    var bal = account.openingSen;
+    for (final e in entries) {
+      if (e.deleted || !e.time.isBefore(t)) continue;
+      bal += signedOn(e, account.id);
+    }
+    return bal;
+  }
+
+  final from = st.from!, to = st.to!;
+  final start = DateTime(from.year, from.month, from.day);
+  final end = DateTime(to.year, to.month, to.day + 1); // end of last day
+  final bankEnd =
+      st.closingSen ??
+      st.lines
+          .lastWhere((l) => l.balanceSen != null, orElse: () => st.lines.last)
+          .balanceSen;
+  // Opening: printed, or worked back from the first line's balance.
+  final first = st.lines.first;
+  final bankStart =
+      st.openingSen ??
+      (first.balanceSen == null ? null : first.balanceSen! - first.amountSen);
+  return BalanceGap(bankStart, bankEnd, mineBefore(start), mineBefore(end));
+}

@@ -272,6 +272,7 @@ class _StatementScreenState extends State<StatementScreen> {
                   ),
                 ),
               ),
+              _gapCard(balanceGap(_st, book.entries, book.accountById(acc)!)),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: SegmentedButton<LineState>(
@@ -363,6 +364,74 @@ class _StatementScreenState extends State<StatementScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// Bank balance vs AkarCash at the statement's start and end, and how
+  /// much of the gap this month added.
+  Widget _gapCard(BalanceGap g) {
+    final end = g.endGap;
+    if (end == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final ok = end == 0;
+    String rm(int sen) => showRm(sen);
+    Widget row(String label, String value, {TextStyle? style}) => Row(
+      children: [
+        Expanded(child: Text(label)),
+        Text(value, style: style),
+      ],
+    );
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'Balance on ${_st.to!.day}/${_st.to!.month}',
+                'Baki pada ${_st.to!.day}/${_st.to!.month}',
+              ),
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            row(tr('Bank', 'Bank'), rm(g.bankEnd!)),
+            row('AkarCash', rm(g.mineEnd)),
+            row(
+              ok ? tr('No gap', 'Tiada beza') : tr('Gap', 'Beza'),
+              ok ? '✓' : '${end > 0 ? '+' : '−'}${rm(end.abs())}',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: ok ? Colors.green : Colors.orange,
+              ),
+            ),
+            if (!ok) ...[
+              const SizedBox(height: 6),
+              Text(switch ((g.startGap, g.thisMonth)) {
+                (final int s0, final int m) when s0 != 0 && m == 0 => tr(
+                  'The same gap was there at the start: it comes from an earlier month (check that statement) or a wrong opening balance.',
+                  'Beza yang sama sudah ada di awal: ia dari bulan sebelum (semak penyata itu) atau baki permulaan salah.',
+                ),
+                (final int s0, final int m) when s0 != 0 => tr(
+                  '${rm(s0.abs())} of it was there at the start (an earlier month); this month adds ${m > 0 ? '+' : '−'}${rm(m.abs())}: see Missing below.',
+                  '${rm(s0.abs())} sudah ada di awal (bulan sebelum); bulan ini tambah ${m > 0 ? '+' : '−'}${rm(m.abs())}: lihat Tiada di bawah.',
+                ),
+                _ =>
+                  end > 0
+                      ? tr(
+                          'Bank has more: money in not recorded, or spending recorded on this account that was paid another way. See Missing and the list at the bottom.',
+                          'Bank lebih: duit masuk tidak direkod, atau belanja direkod pada akaun ini tetapi dibayar cara lain. Lihat Tiada dan senarai di bawah.',
+                        )
+                      : tr(
+                          'AkarCash has more: spending not recorded, or income recorded on the wrong account. See Missing.',
+                          'AkarCash lebih: belanja tidak direkod, atau pendapatan pada akaun salah. Lihat Tiada.',
+                        ),
+              }, style: theme.textTheme.bodySmall),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

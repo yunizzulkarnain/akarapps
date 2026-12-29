@@ -131,6 +131,35 @@ void main() {
     });
   });
 
+  test('balance gap: start, end, this month', () {
+    final st = parseStatement(rows);
+    // Opening 141.55; lines +600, -431, -7.44, -28.50, -1,086.20; end -811.59.
+    final acc = CashAccount(id: 'mbb', name: 'MBB', openingSen: 14155);
+    CashEntry ex(int sen, DateTime t, {bool income = false}) => CashEntry(
+      type: income ? EntryType.income : EntryType.expense,
+      amountSen: sen,
+      accountId: 'mbb',
+      categoryId: 'c',
+      time: t,
+    );
+    // Recorded everything except the +600 transfer in.
+    final mine = [
+      ex(43100, DateTime(2026, 10, 2, 9)),
+      ex(744, DateTime(2026, 10, 5)),
+      ex(2850, DateTime(2026, 10, 10)),
+      ex(108620, DateTime(2026, 10, 19)),
+      ex(500, DateTime(2026, 11, 2)), // next month: not counted
+    ];
+    final g = balanceGap(st, mine, acc);
+    expect(g.bankStart, 14155);
+    expect(g.mineStart, 14155);
+    expect(g.startGap, 0);
+    expect(g.bankEnd, -81159);
+    expect(g.mineEnd, -81159 - 60000);
+    expect(g.endGap, 60000);
+    expect(g.thisMonth, 60000);
+  });
+
   group('merchants', () {
     CashEntry ex(int sen, DateTime t, String note, {String cat = 'makan'}) =>
         CashEntry(
