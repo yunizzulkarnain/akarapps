@@ -67,7 +67,8 @@ class Statement {
 }
 
 final _date = RegExp(
-  r'^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b|^(\d{1,2}) ([A-Za-z]{3})(?: (\d{2,4}))?\b',
+  // 02/10/26, 2-10-2026, "29 Dec 2026", "02OCT" (BSN: no space, no year).
+  r'^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b|^(\d{1,2}) ?([A-Za-z]{3})(?: (\d{2,4}))?(?![A-Za-z])',
 );
 final _money = RegExp(
   r'(-?)((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})(?:\s?([+-]|CR|DR|Cr|Dr))?(?=\s|$)',
@@ -164,7 +165,7 @@ Statement parseStatement(List<String> input) {
     final money = _money.allMatches(row).toList();
     if (_isBalanceRow(upper, const [
           'BEGINNING BALANCE', 'OPENING BALANCE', 'BALANCE B/F', //
-          'BALANCE BROUGHT FORWARD', 'BAKI MULA', 'BAKI AWAL',
+          'BALANCE BROUGHT FORWARD', 'BAKI MULA', 'BAKI AWAL', 'BAKI HADAPAN',
         ]) &&
         money.isNotEmpty) {
       opening = _sen(money.last);
@@ -225,6 +226,23 @@ Statement parseStatement(List<String> input) {
     }
   }
 
+  // No year printed (BSN "02DEC" on a January statement): a date after
+  // the statement date is from the year before.
+  if (stDate != null) {
+    for (var i = 0; i < raw.length; i++) {
+      final d = raw[i].date;
+      if (d.isAfter(stDate.add(const Duration(days: 1)))) {
+        raw[i] = _RawLine(
+          DateTime(d.year - 1, d.month, d.day),
+          raw[i].desc,
+          raw[i].details,
+          raw[i].amount,
+          raw[i].sign,
+          raw[i].balance,
+        );
+      }
+    }
+  }
   // Newest first (CIMB Clicks): put in date order.
   if (raw.length > 1 && raw.first.date.isAfter(raw.last.date)) {
     final r = raw.reversed.toList();

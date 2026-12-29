@@ -1,0 +1,27 @@
+PENYATA AKAUN
+
+SAMPLE HOLDER  No.Akaun / Account No. : 1000000000009999
+SAMPLE ADDRESS  Cawangan / Branch: BSN - SAMPLE
+Tarikh Penyata / Statement Date: 01/12/2026
+Jenis Akaun / Account Type: BSN GIRO-i
+
+Tarikh  Keterangan  Terminal ID  Amaun (RM)  Baki (RM)
+Date  Description  ID Terminal  Amount (RM)  Balance (RM)
+
+Baki Hadapan  103.36
+
+CRR DUITNOW CREDIT TRANSFER
+01NOV  DuitNow Receive frm SAMPLE HOLDER  03000  1,200.00  1,303.36
+FUND TRANSFER
+
+WL1 LOAN PAYMENT
+01NOV  B118B  1,121.55-  181.81
+WL1 MOBL Pay to 000000000000000
+
+CHG ANNUAL FEE
+16NOV  Debit Card Charge  8.00-  173.81
+405998******254
+
+Baki Sedia Ada
+173.81
+Available Balance:

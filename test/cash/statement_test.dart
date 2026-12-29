@@ -225,6 +225,30 @@ void main() {
     expect(st.lines.single.merchant, 'Transfer From A/c');
   });
 
+  test('BSN layout: "01NOV" dates without a year, Baki Hadapan', () {
+    final st = parseStatement(
+      File('test/cash/fixtures/bsn_sample_rows.txt').readAsLinesSync(),
+    );
+    expect(st.bank, 'BSN');
+    expect(st.openingSen, 10336);
+    expect(st.lines.map((l) => l.date), [
+      DateTime(2026, 11, 1),
+      DateTime(2026, 11, 1),
+      DateTime(2026, 11, 16),
+    ]);
+    expect(st.lines.map((l) => l.amountSen), [120000, -112155, -800]);
+    expect(st.balancesAddUp, isTrue);
+  });
+
+  test('no year printed: dates after the statement date are last year', () {
+    final st = parseStatement([
+      'Tarikh Penyata / Statement Date: 02/01/2027',
+      'Baki Hadapan  10.00',
+      '30DEC  Debit Card Charge  8.00-  2.00',
+    ]);
+    expect(st.lines.single.date, DateTime(2026, 12, 30));
+  });
+
   group('merchants', () {
     CashEntry ex(int sen, DateTime t, String note, {String cat = 'makan'}) =>
         CashEntry(
