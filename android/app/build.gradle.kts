@@ -56,6 +56,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Crashlytics NDK: native (C/C++) crashes. Symbol files turn the
             // addresses in a native crash into function names. The engine
             // ships libflutter.so stripped, so CI downloads the matching
