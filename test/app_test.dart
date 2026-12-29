@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:akarapps/app/about_screen.dart';
 import 'package:akarapps/app/home_screen.dart';
 import 'package:akarapps/app/modules.dart';
@@ -30,6 +32,15 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Changelog'), findsOneWidget);
-    expect(find.textContaining('AkarCash'), findsWidgets);
+    // The newest entry in the file is shown (CI writes the file from git,
+    // so its words change with every commit).
+    final first = File('assets/changelog.txt')
+        .readAsLinesSync()
+        .firstWhere((l) => l.contains('|'))
+        .split('|')
+        .last
+        .trim();
+    final words = first.split(' ').take(3).join(' ');
+    expect(find.textContaining(words), findsWidgets);
   });
 }
