@@ -64,6 +64,27 @@ void main() {
     });
   });
 
+  test('CIMB Clicks layout: newest first, date mid-cell, Money In/Out', () {
+    // Made-up rows in the shape pdfRows gives for a CIMB Clicks export.
+    final st = parseStatement(
+      File('test/cash/fixtures/cimb_clicks_sample_rows.txt').readAsLinesSync(),
+    );
+    expect(st.bank, 'CIMB');
+    expect(st.accountNo, '70 1234567 8');
+    expect(st.lines.length, 5);
+    // Put in date order; directions from the balances.
+    expect(st.lines.map((l) => l.date.day), [25, 26, 27, 28, 29]);
+    expect(st.lines.map((l) => l.amountSen), [-5000, 20000, -271, -640, -1560]);
+    expect(st.balancesAddUp, isTrue);
+    expect(st.lines.map((l) => l.merchant), [
+      'Fpxpay Sample Services Sdn Bhd.',
+      'Sample Friend Bin B',
+      'Plus Toll Lane-ec Sample',
+      'Sample Person Binti A',
+      'Sample Kedai Runcit',
+    ]);
+  });
+
   group('reconcile', () {
     final st = parseStatement(rows);
     const acc = 'mbb';

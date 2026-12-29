@@ -110,23 +110,44 @@ DateTime? _parseDate(RegExpMatch m, int fallbackYear) {
 bool _isBalanceRow(String upper, List<String> words) =>
     words.any(upper.contains);
 
-Statement parseStatement(List<String> rows) {
+Statement parseStatement(List<String> input) {
+  // "MYR 15. 60" (CIMB Clicks) -> "15.60".
+  final rows = [
+    for (final r in input)
+      r
+          .replaceAllMapped(
+            RegExp(r'(\d)\.\s+(\d{2})(?!\d)'),
+            (m) => '${m[1]}.${m[2]}',
+          )
+          .replaceAll(RegExp(r'\b(?:MYR|RM)\s*(?=-?\d)'), ''),
+  ];
   String accountNo = '';
   DateTime? stDate;
   int? opening, closing;
-  final lines = <StatementLine>[];
-  int? prevBal;
+  final raw = <_RawLine>[];
   var collecting = false; // detail rows go to the last line
+  var pre = <String>[]; // rows above a transaction in its own cell
   final fallbackYear = DateTime.now().year;
 
-  for (final raw in rows) {
-    final row = raw.trim();
+  for (final r in rows) {
+    final row = r.trim();
+    // A blank row is the edge of a table cell (see pdfRows).
+    if (row.isEmpty) {
+      collecting = false;
+      pre = [];
+      continue;
+    }
     final upper = row.toUpperCase();
 
     final acc = RegExp(
       r'(?:ACCOUNT (?:NUMBER|NO)|NO\.? AKAUN|NOMBOR AKAUN)\.?\s*:?\s*([0-9][0-9 *xX-]{5,})',
     ).firstMatch(upper);
     if (acc != null && accountNo.isEmpty) accountNo = acc.group(1)!.trim();
+    // CIMB Clicks: the number alone under the account name, "70 1234567 8".
+    if (accountNo.isEmpty && raw.isEmpty) {
+      final bare = RegExp(r'^(\d{2} \d{7} \d)\b').firstMatch(row);
+      if (bare != null) accountNo = bare.group(1)!;
+    }
     final sd = RegExp(
       r'(?:STATEMENT DATE|TARIKH PENYATA)\s*:?\s*(\d{1,2}/\d{1,2}/\d{2,4})',
     ).firstMatch(upper);
@@ -141,8 +162,8 @@ Statement parseStatement(List<String> rows) {
         ]) &&
         money.isNotEmpty) {
       opening = _sen(money.last);
-      prevBal ??= opening;
       collecting = false;
+      pre = [];
       continue;
     }
     if (_isBalanceRow(upper, const [
@@ -155,6 +176,7 @@ Statement parseStatement(List<String> rows) {
         closing = _sen(money.last);
       }
       collecting = false;
+      pre = [];
       continue;
     }
 
@@ -165,34 +187,57 @@ Statement parseStatement(List<String> rows) {
     if (date != null && money.isNotEmpty) {
       final balM = money.length >= 2 ? money.last : null;
       final amtM = money.length >= 2 ? money[money.length - 2] : money.last;
-      final bal = balM == null ? null : _sen(balM);
-      var amount = _sen(amtM).abs();
-      // Direction: printed +/-, CR/DR; else from how the balance moved.
-      var sign = _sign(amtM);
-      if (sign == 0 && bal != null && prevBal != null) {
-        sign = bal >= prevBal ? 1 : -1;
-      }
-      if (sign == 0) sign = -1;
-      amount *= sign;
       final desc = row
           .substring(dm!.end, amtM.start)
           .trim()
           .replaceAll(RegExp(r'\s{2,}'), ' ');
-      lines.add(StatementLine(date, desc, [], amount, bal));
-      if (bal != null) prevBal = bal;
+      raw.add(
+        _RawLine(
+          date,
+          desc,
+          // Rows above it in the same cell come first (CIMB Clicks puts
+          // the date in the middle of the cell).
+          [...pre, if (pre.isNotEmpty) desc],
+          _sen(amtM).abs(),
+          _sign(amtM),
+          balM == null ? null : _sen(balM),
+        ),
+      );
+      pre = [];
       collecting = true;
       continue;
     }
 
-    // A detail row under the last transaction (no amounts, not a heading).
-    if (collecting && money.isEmpty && lines.isNotEmpty) {
-      final last = lines.last;
-      if (last.details.length < 5 && !_looksLikeHeading(upper)) {
-        last.details.add(row.replaceAll(RegExp(r'\s{2,}'), ' '));
-      } else {
-        collecting = false;
-      }
+    if (money.isNotEmpty || _looksLikeHeading(upper)) continue;
+    final clean = row.replaceAll(RegExp(r'\s{2,}'), ' ');
+    if (collecting && raw.isNotEmpty && raw.last.details.length < 8) {
+      raw.last.details.add(clean); // a detail row under the last one
+    } else if (pre.length < 6) {
+      pre.add(clean); // may belong to the next one, in the same cell
     }
+  }
+
+  // Newest first (CIMB Clicks): put in date order.
+  if (raw.length > 1 && raw.first.date.isAfter(raw.last.date)) {
+    final r = raw.reversed.toList();
+    raw
+      ..clear()
+      ..addAll(r);
+  }
+  // Direction: printed +/-, CR/DR; else from how the balance moved;
+  // else from the words (the first line of a list without an opening).
+  final lines = <StatementLine>[];
+  int? prevBal = opening;
+  for (final l in raw) {
+    var sign = l.sign;
+    if (sign == 0 && l.balance != null && prevBal != null) {
+      sign = l.balance! >= prevBal ? 1 : -1;
+    }
+    if (sign == 0) sign = _looksLikeMoneyIn([l.desc, ...l.details]) ? 1 : -1;
+    lines.add(
+      StatementLine(l.date, l.desc, l.details, l.amount * sign, l.balance),
+    );
+    if (l.balance != null) prevBal = l.balance;
   }
   return Statement(
     accountNo,
@@ -200,13 +245,48 @@ Statement parseStatement(List<String> rows) {
     opening,
     closing,
     lines,
-    bank: bankOf(rows),
+    bank: bankOf(input),
   );
+}
+
+class _RawLine {
+  final DateTime date;
+  final String desc;
+  final List<String> details;
+  final int amount; // without sign
+  final int sign; // printed: +1, -1, 0 unknown
+  final int? balance;
+  _RawLine(
+    this.date,
+    this.desc,
+    this.details,
+    this.amount,
+    this.sign,
+    this.balance,
+  );
+}
+
+bool _looksLikeMoneyIn(List<String> text) {
+  final u = text.join(' ').toUpperCase();
+  return const [
+    'CREDIT', 'DEPOSIT', 'PROFIT', 'HIBAH', 'DIVIDEN', 'REFUND', 'SALARY', //
+    'GAJI', 'TRANSFER FR', 'TFR FR', 'INWARD', 'RECEIVED',
+  ].any(u.contains);
 }
 
 /// The bank's name, from the first rows of the statement.
 String bankOf(List<String> rows) {
   final top = rows.take(15).join(' ').toUpperCase();
+  // CIMB Clicks prints its name as a picture; its transfer codes give it away.
+  if (rows
+      .take(60)
+      .any(
+        (r) =>
+            r.toUpperCase().contains('CASAOFFUS') ||
+            r.toUpperCase().contains('CASAONUS'),
+      )) {
+    return 'CIMB';
+  }
   for (final (k, name) in const [
     ('MAYBANK', 'Maybank'),
     ('CIMB', 'CIMB'),
@@ -228,6 +308,7 @@ String bankOf(List<String> rows) {
 bool _looksLikeHeading(String upper) => const [
   'PAGE', 'MUKA', 'STATEMENT', 'PENYATA', 'TRANSACTION DESCRIPTION', //
   'URUSNIAGA', 'ENTRY DATE', 'TARIKH', 'PROTECTED BY PIDM', 'BALANCE',
+  'MONEY IN', 'MONEY OUT', 'TRANSACTION DETAILS', 'ACCOUNT TYPE',
 ].any(upper.contains);
 
 /// The likely merchant or person among the detail rows.
@@ -239,11 +320,17 @@ String merchantOf(String desc, List<String> details) {
         const [
           'DUITNOW', 'FUND TRANSFER', 'AUTO-DEDUCTION', 'PAYMENT VIA', //
           'MBB CT', 'IBG', 'INTERBANK', 'TRANSFER FROM', 'TRANSFER TO',
+          'CASAOFFUS', 'CASAONUS', 'I-PAYMENT', 'POS DEBIT', 'MYDEBIT', //
+          'JOMPAY', 'INSTANT TRANSFER', 'DEBIT CARD',
         ].any(u.contains);
   }
 
   for (final d in details) {
-    var s = d.replaceAll(RegExp(r'\s*\*+\s*$'), '').trim();
+    // Trailing "*", and a leading date-number like "20261226PLUS TOLL".
+    var s = d
+        .replaceAll(RegExp(r'\s*\*+\s*$'), '')
+        .replaceFirst(RegExp(r'^\d{6,}(?=[A-Za-z])'), '')
+        .trim();
     if (s.isEmpty || noise(s)) continue;
     // "CYBERJAYA, MYS": a place, not a name.
     if (RegExp(r',\s*[A-Z]{3}$').hasMatch(s)) continue;

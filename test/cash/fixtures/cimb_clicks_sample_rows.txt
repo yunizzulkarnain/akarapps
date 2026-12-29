@@ -1,0 +1,40 @@
+Account Details and Transaction History
+
+SAVINGS ACCT-i PLUS  Current Balance  Available Balance
+70 1234567 8  MYR 1,183.90  MYR 1,183.90
+Protected by PIDM up to RM250,000 for each depositor
+
+Account Type  Account Status  Account Holder  Account Details as at
+SAVINGS ACCT-i PLUS  Active  SAMPLE HOLDER  29 Dec 2026 10:40:53 pm
+
+Date  Transaction Details  Money In  Money Out  Balance
+
+DUITNOW
+200000001
+29 Dec 2026  Sample Kedai Runcit  MYR 15. 60  MYR 1,183. 90
+DuitNow QR
+CASAOffUs
+
+DUITNOW
+200000002
+28 Dec 2026  DuitNow QR  MYR 6. 40  MYR 1,199. 50
+DuitNow QR
+SAMPLE PERSON BINTI A
+
+POS DEBIT
+20261226PLUS TOLL LANE-EC SAMPLE
+27 Dec 2026  T68361  MYR 2. 71  MYR 1,205. 90
+26/12/2026 4784
+PLUS TOLL LA SAMPLE
+
+DUITNOW
+200000003
+26 Dec 2026  SAMPLE FRIEND BIN B  MYR 200. 00  MYR 1,208. 61
+Transfer
+CASAOffUs
+
+I-PAYMENT
+FPXPAY SAMPLE SERVICES SDN BHD.
+25 Dec 2026  MYR 50. 00  MYR 1,008. 61
+96884832
+REF0205901866471
