@@ -143,6 +143,12 @@ Statement parseStatement(List<String> input) {
       r'(?:ACCOUNT (?:NUMBER|NO)|NO\.? AKAUN|NOMBOR AKAUN)\.?\s*:?\s*([0-9][0-9 *xX-]{5,})',
     ).firstMatch(upper);
     if (acc != null && accountNo.isEmpty) accountNo = acc.group(1)!.trim();
+    // Maybank: the label can come out jumbled with its Chinese heading
+    // ("AC戶CO號UNT : 168603-…"); the number's shape gives it away.
+    if (accountNo.isEmpty && raw.isEmpty) {
+      final mbb = RegExp(r':\s*(\d{6}-\d{6})\b').firstMatch(row);
+      if (mbb != null) accountNo = mbb.group(1)!;
+    }
     // CIMB Clicks: the number alone under the account name, "70 1234567 8".
     if (accountNo.isEmpty && raw.isEmpty) {
       final bare = RegExp(r'^(\d{2} \d{7} \d)\b').firstMatch(row);
@@ -209,6 +215,8 @@ Statement parseStatement(List<String> input) {
     }
 
     if (money.isNotEmpty || _looksLikeHeading(upper)) continue;
+    // Maybank's headings repeat in Chinese on every page.
+    if (RegExp(r'[\u4e00-\u9fff]').hasMatch(row)) continue;
     final clean = row.replaceAll(RegExp(r'\s{2,}'), ' ');
     if (collecting && raw.isNotEmpty && raw.last.details.length < 8) {
       raw.last.details.add(clean); // a detail row under the last one
@@ -316,7 +324,7 @@ String merchantOf(String desc, List<String> details) {
   bool noise(String s) {
     final u = s.toUpperCase();
     return RegExp(r'^[\d\s*/.-]+$').hasMatch(s) ||
-        RegExp(r'^(QR|REF|FPX|ID)\s?\d').hasMatch(u) ||
+        RegExp(r'^(QR|REF|FPX|ID|MBBQR)\s?\d').hasMatch(u) ||
         const [
           'DUITNOW', 'FUND TRANSFER', 'AUTO-DEDUCTION', 'PAYMENT VIA', //
           'MBB CT', 'IBG', 'INTERBANK', 'TRANSFER FROM', 'TRANSFER TO',

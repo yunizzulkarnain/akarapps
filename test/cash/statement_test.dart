@@ -204,6 +204,27 @@ void main() {
     expect(r.lines[1].entry, on25);
   });
 
+  test('Maybank: jumbled account label, Chinese headings, QR refs', () {
+    final st = parseStatement([
+      'SAMPLE NAME  結單日期  :  30/11/26',
+      'AC戶CO號UNT  :  168603-999999',
+      'BEGINNING BALANCE  20.00',
+      '27/11/26 TRANSFER FROM A/C  5.70-  14.30',
+      'MBBQR2102183  *',
+      '11114147403653',
+      '進支日期  進支項說明  银碼  結單存餘',
+    ]);
+    expect(st.accountNo, '168603-999999');
+    expect(
+      st.lines.single.details,
+      [
+        'MBBQR2102183  *',
+        '11114147403653',
+      ].map((d) => d.replaceAll(RegExp(r'\s{2,}'), ' ')),
+    );
+    expect(st.lines.single.merchant, 'Transfer From A/c');
+  });
+
   group('merchants', () {
     CashEntry ex(int sen, DateTime t, String note, {String cat = 'makan'}) =>
         CashEntry(
