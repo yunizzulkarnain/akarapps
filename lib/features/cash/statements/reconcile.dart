@@ -79,17 +79,30 @@ Reconciliation reconcile(
     return pick;
   }
 
+  // 1. Same amount: closest pairs first over the whole statement, so a
+  // same-day match always wins (with several RM 50s in a week, going line
+  // by line paired an entry with an earlier RM 50 and left its own line
+  // "missing").
+  final pairs = <(int, CashEntry, int)>[]; // (line, entry, score)
   for (var i = 0; i < st.lines.length; i++) {
     final l = st.lines[i];
-    final e = best(
-      l,
-      (e) =>
-          signedOn(e, accountId) == l.amountSen && _days(e.time, l.date) <= 3,
-    );
-    if (e != null) {
-      used.add(e.id);
-      result[i] = LineMatch(l, LineState.matched, e);
+    final m = l.merchant.toLowerCase();
+    for (final e in pool) {
+      if (signedOn(e, accountId) != l.amountSen) continue;
+      final d = _days(e.time, l.date);
+      if (d > 3) continue;
+      var score = d * 10;
+      if (m.length > 2 && e.note.toLowerCase().contains(m.split(' ').first)) {
+        score -= 5;
+      }
+      pairs.add((i, e, score));
     }
+  }
+  pairs.sort((a, b) => a.$3.compareTo(b.$3));
+  for (final (i, e, _) in pairs) {
+    if (result[i] != null || used.contains(e.id)) continue;
+    used.add(e.id);
+    result[i] = LineMatch(st.lines[i], LineState.matched, e);
   }
   for (var i = 0; i < st.lines.length; i++) {
     if (result[i] != null) continue;

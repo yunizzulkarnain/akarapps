@@ -181,6 +181,29 @@ void main() {
     expect(g.thisMonth, 60000);
   });
 
+  test('same-day pairs win when the same amount repeats', () {
+    // Bank: RM 50 on the 23rd and on the 25th. AkarCash: both recorded.
+    final st = parseStatement([
+      'OPENING BALANCE  200.00',
+      '23/12/26  KEDAI A  50.00-  150.00',
+      '25/12/26  SUMBANGAN  50.00-  100.00',
+    ]);
+    CashEntry ex(DateTime t) => CashEntry(
+      type: EntryType.expense,
+      amountSen: 5000,
+      accountId: 'a',
+      categoryId: 'c',
+      time: t,
+    );
+    final on25 = ex(DateTime(2026, 12, 25, 18));
+    final on23 = ex(DateTime(2026, 12, 23, 9));
+    // Listed the 25th first: going line by line would give it to the 23rd.
+    final r = reconcile(st, [on25, on23], 'a');
+    expect(r.lines.map((l) => l.state), [LineState.matched, LineState.matched]);
+    expect(r.lines[0].entry, on23);
+    expect(r.lines[1].entry, on25);
+  });
+
   group('merchants', () {
     CashEntry ex(int sen, DateTime t, String note, {String cat = 'makan'}) =>
         CashEntry(
