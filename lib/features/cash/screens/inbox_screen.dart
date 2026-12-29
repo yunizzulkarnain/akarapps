@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 
 import '../../../app/lang.dart';
+import '../../../app/crash_report.dart';
 import '../cloud/cash_inbox.dart';
 import '../statements/pdf_rows.dart';
 import '../statements/statement_parser.dart';
@@ -129,12 +130,43 @@ class _InboxScreenState extends State<InboxScreen> {
     if (!mounted) return null;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (st.lines.isEmpty) {
-      _snack(
-        tr(
-          'Could not find transactions in this PDF (layout not known yet).',
-          'Tiada transaksi dijumpai dalam PDF ini (format belum dikenali).',
+      final read = rows;
+      // Offer to send what the reader saw, to fix it for this layout.
+      final send = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Layout not known yet', 'Format belum dikenali')),
+          content: Text(
+            tr(
+              'Read ${read.length} lines but no transactions. Send the text the '
+                  'app read to your own AkarCash crash log, so the reader can '
+                  'be fixed for this statement?',
+              '${read.length} baris dibaca tetapi tiada transaksi. Hantar teks '
+                  'yang dibaca ke log ranap AkarCash anda sendiri, supaya '
+                  'pembaca boleh dibaiki untuk penyata ini?',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(tr('No', 'Tidak')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(tr('Send', 'Hantar')),
+            ),
+          ],
         ),
       );
+      if (send == true) {
+        await CrashReport.record(
+          'Statement not read (${read.length} lines)\n${read.take(300).join('\n')}',
+          null,
+          kind: 'statement',
+        );
+        await CrashReport.upload();
+        if (mounted) _snack(tr('Sent. Thank you!', 'Dihantar. Terima kasih!'));
+      }
       return null;
     }
     // An upload remembers its account by bank: "upload-Maybank".
