@@ -90,3 +90,28 @@ List<String> topCategoryIds(
   }
   return ranked.take(count).toList();
 }
+
+/// One line of an account's history: the entry, how it moved this account
+/// (+ in, - out) and the balance right after it.
+typedef LedgerLine = ({CashEntry entry, int signedSen, int balanceSen});
+
+/// Every entry that touches [account] (spending, income, transfers in and
+/// out), newest first, with the running balance after each one.
+List<LedgerLine> accountLedger(CashAccount account, Iterable<CashEntry> all) {
+  final list = [
+    for (final e in all)
+      if (!e.deleted &&
+          (e.accountId == account.id || e.toAccountId == account.id))
+        e,
+  ]..sort((a, b) => a.time.compareTo(b.time));
+  var bal = account.openingSen;
+  final out = <LedgerLine>[];
+  for (final e in list) {
+    final signed = e.isTransfer
+        ? (e.toAccountId == account.id ? e.amountSen : -e.amountSen)
+        : (e.isIncome ? e.amountSen : -e.amountSen);
+    bal += signed;
+    out.add((entry: e, signedSen: signed, balanceSen: bal));
+  }
+  return out.reversed.toList();
+}

@@ -7,6 +7,7 @@ import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import 'account_screen.dart';
 
 /// All accounts with their current balance, grouped (Tunai, Bank, Simpanan...).
 class AccountsScreen extends StatefulWidget {
@@ -167,7 +168,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ListTile(
               title: Text(a.name),
               trailing: Text(showRm(balanceOf(a, entries))),
-              onTap: () => _edit(a),
+              // Tap: its transactions. Long-press (or the pencil there): edit.
+              onTap: () async {
+                final r = await Navigator.push<String>(
+                  context,
+                  MaterialPageRoute(builder: (_) => AccountScreen(account: a)),
+                );
+                if (r == 'edit' && mounted) await _edit(a);
+              },
+              onLongPress: () => _edit(a),
             ),
         ],
       ],
