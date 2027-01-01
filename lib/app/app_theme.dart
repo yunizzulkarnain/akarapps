@@ -28,6 +28,9 @@ class AppThemeSpec {
   final ThemeData light;
   final ThemeData dark;
 
+  /// The theme's extra look (sunk cards, pill tabs, money colours).
+  AppLook get look => dark.extension<AppLook>() ?? const AppLook();
+
   /// system = follow the phone's light/dark setting; dark = always dark.
   final ThemeMode mode;
 
@@ -102,7 +105,15 @@ ThemeData _slate() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    extensions: const [AppLook(sunken: true, pillTabs: true, rings: true)],
+    extensions: const [
+      AppLook(
+        sunken: true,
+        pillTabs: true,
+        rings: true,
+        income: SlateColors.green,
+        expense: SlateColors.coral,
+      ),
+    ],
     scaffoldBackgroundColor: SlateColors.base,
     pageTransitionsTheme: noSnapshots,
     appBarTheme: const AppBarTheme(
@@ -169,6 +180,14 @@ ThemeData _slate() {
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: SlateColors.outline),
       ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(
+          color: SlateColors.purpleLight,
+          width: 1.5,
+        ),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
     navigationBarTheme: const NavigationBarThemeData(
       backgroundColor: SlateColors.low,

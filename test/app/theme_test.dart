@@ -1,4 +1,6 @@
 import 'package:akarapps/app/app_theme.dart';
+import 'package:akarapps/features/cash/screens/cash_home_screen.dart'
+    show expenseColor, incomeColor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,5 +54,14 @@ void main() {
     await t.tap(find.text('Wood'));
     await t.pump();
     expect(AppTheme.current.value, 'wood');
+  });
+
+  test('money colours follow the theme: Slate green/coral, Wood blue/red', () {
+    AppTheme.current.value = 'slate';
+    expect(incomeColor, SlateColors.green);
+    expect(expenseColor, SlateColors.coral);
+    AppTheme.current.value = 'wood';
+    expect(incomeColor, const Color(0xFF4A90E2));
+    expect(expenseColor, const Color(0xFFE5534B));
   });
 }

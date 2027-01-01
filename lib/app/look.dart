@@ -14,6 +14,8 @@ class AppLook extends ThemeExtension<AppLook> {
   final Color sunkEdge;
   final Color pillFill; // chosen tab
   final Color pillText;
+  final Color income; // money in
+  final Color expense; // money out
 
   const AppLook({
     this.sunken = false,
@@ -23,6 +25,8 @@ class AppLook extends ThemeExtension<AppLook> {
     this.sunkEdge = const Color(0xFF1A1D24),
     this.pillFill = const Color(0xFF6C5CE0),
     this.pillText = Colors.white,
+    this.income = const Color(0xFF4A90E2), // blue, like most money apps
+    this.expense = const Color(0xFFE5534B), // red
   });
 
   static AppLook of(BuildContext context) =>
@@ -37,6 +41,8 @@ class AppLook extends ThemeExtension<AppLook> {
     sunkEdge: sunkEdge,
     pillFill: pillFill,
     pillText: pillText,
+    income: income,
+    expense: expense,
   );
 
   @override

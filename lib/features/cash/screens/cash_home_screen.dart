@@ -9,6 +9,7 @@ import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import '../../../app/app_theme.dart';
 import '../../../app/settings_screen.dart';
 import '../cloud/cash_cloud.dart';
 import '../cloud/cash_inbox.dart';
@@ -20,8 +21,10 @@ import 'entry_edit_screen.dart';
 import 'bills_screen.dart';
 import 'stats_screen.dart';
 
-const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
-const expenseColor = Color(0xFFE5534B); // red
+/// Money in / money out colours of the chosen theme (Wood: blue and red,
+/// Slate: green and coral).
+Color get incomeColor => AppTheme.spec.look.income;
+Color get expenseColor => AppTheme.spec.look.expense;
 
 /// AkarCash main screen: one month of entries grouped by day,
 /// with income / spending / net totals on top.
@@ -336,7 +339,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           subtitle: overdue > 0
               ? Text(
                   tr('$overdue overdue', '$overdue lewat'),
-                  style: const TextStyle(color: expenseColor),
+                  style: TextStyle(color: expenseColor),
                 )
               : null,
           trailing: const Icon(Icons.chevron_right),
@@ -372,15 +375,9 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             const SizedBox(width: 8),
             Text('${dayShort(day)}  ${day.month}.${day.year}'),
             const Spacer(),
-            Text(
-              showRm(t.incomeSen),
-              style: const TextStyle(color: incomeColor),
-            ),
+            Text(showRm(t.incomeSen), style: TextStyle(color: incomeColor)),
             const SizedBox(width: 16),
-            Text(
-              showRm(t.expenseSen),
-              style: const TextStyle(color: expenseColor),
-            ),
+            Text(showRm(t.expenseSen), style: TextStyle(color: expenseColor)),
           ],
         ),
       ),

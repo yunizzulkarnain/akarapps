@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import 'cash_home_screen.dart' show expenseColor, incomeColor;
 import '../../../app/look.dart';
 import '../cloud/cash_inbox.dart';
 import '../logic/amount_mask.dart';
@@ -450,7 +451,7 @@ class _StatementScreenState extends State<StatementScreen> {
     showRm(sen),
     style: TextStyle(
       fontWeight: FontWeight.w600,
-      color: sen > 0 ? const Color(0xFF4A90E2) : const Color(0xFFE5534B),
+      color: sen > 0 ? incomeColor : expenseColor,
     ),
   );
 
