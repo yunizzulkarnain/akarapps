@@ -105,6 +105,16 @@ class StatsView extends StatelessWidget {
       ),
     };
     return [
+      if (AppLook.of(context).rings && n > 0)
+        _RingSummary([
+          (s.living / n, '${s.living}', tr('Living', 'Masih hidup')),
+          (st.married / n, '${st.married}', tr('Married', 'Berkahwin')),
+          (
+            s.bloodCount / n,
+            '${s.bloodCount}',
+            tr('Blood kin', 'Darah daging'),
+          ),
+        ]),
       _Card(
         title: tr('Gender', 'Jantina'),
         subtitle: _people(n),
@@ -134,7 +144,7 @@ class StatsView extends StatelessWidget {
           s.races.fold(0, (a, b) => a + b.count),
           tr('with race', 'dengan bangsa'),
         ),
-        children: [_Bars(s.races)],
+        children: [_Bars(s.races, palette: true)],
       ),
       _Card(
         title: tr('Ethnic group', 'Suku / keturunan'),
@@ -142,7 +152,7 @@ class StatsView extends StatelessWidget {
           s.ethnics.fold(0, (a, b) => a + b.count),
           tr('with ethnic group', 'dengan suku'),
         ),
-        children: [_Bars(s.ethnics)],
+        children: [_Bars(s.ethnics, palette: true)],
       ),
       _Card(
         title: tr('Religion', 'Agama'),
@@ -150,7 +160,7 @@ class StatsView extends StatelessWidget {
           s.religions.fold(0, (a, b) => a + b.count),
           tr('with religion', 'dengan agama'),
         ),
-        children: [_Bars(s.religions)],
+        children: [_Bars(s.religions, palette: true)],
       ),
       _Card(
         title: tr('Education', 'Pendidikan'),
@@ -158,7 +168,7 @@ class StatsView extends StatelessWidget {
           s.educations.fold(0, (a, b) => a + b.count),
           tr('with education', 'dengan pendidikan'),
         ),
-        children: [_Bars(s.educations)],
+        children: [_Bars(s.educations, palette: true)],
       ),
       _Card(
         title: tr('Occupation', 'Pekerjaan'),
@@ -166,7 +176,7 @@ class StatsView extends StatelessWidget {
           s.occupations.fold(0, (a, b) => a + b.count),
           tr('with occupation', 'dengan pekerjaan'),
         ),
-        children: [_Bars(s.occupations.take(10).toList())],
+        children: [_Bars(s.occupations.take(10).toList(), palette: true)],
       ),
       _Card(
         title: tr('Relationship status', 'Status perkahwinan'),
@@ -320,7 +330,7 @@ class StatsView extends StatelessWidget {
           sum(births),
           tr('with birth place', 'dengan tempat lahir'),
         ),
-        children: [_Bars(births)],
+        children: [_Bars(births, palette: true)],
       ),
       _Card(
         title: tr('Places of death', 'Tempat meninggal'),
@@ -328,7 +338,7 @@ class StatsView extends StatelessWidget {
           sum(deaths),
           tr('with death place', 'dengan tempat meninggal'),
         ),
-        children: [_Bars(deaths)],
+        children: [_Bars(deaths, palette: true)],
       ),
       Padding(
         padding: const EdgeInsets.all(8),
@@ -572,36 +582,74 @@ class _Card extends StatelessWidget {
 class _Bars extends StatelessWidget {
   final List<Bar> bars;
   final List<Color>? colors;
-  const _Bars(this.bars, {this.colors});
+
+  /// Give each bar its own colour (purple, coral, orange, green...) for
+  /// lists of kinds, like races; one colour suits counts by age or year.
+  final bool palette;
+  const _Bars(this.bars, {this.colors, this.palette = false});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final look = AppLook.of(context);
     if (bars.isEmpty) return Text(tr('No data yet', 'Tiada data lagi'));
     final top = bars.map((b) => b.count).fold(0, math.max);
+    final cycle = [
+      theme.colorScheme.primary,
+      theme.colorScheme.secondary,
+      theme.colorScheme.tertiary,
+      look.income,
+    ];
+    Color colorOf(int i) =>
+        colors?[i % colors!.length] ??
+        (palette ? cycle[i % cycle.length] : theme.colorScheme.primary);
     return Column(
       children: [
         for (var i = 0; i < bars.length; i++)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 5),
             child: Column(
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(bars[i].label)),
-                    Text('${bars[i].count}'),
+                    Expanded(
+                      child: Text(
+                        bars[i].label,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    // The count in a small pill, like AkarCash's amounts.
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorOf(i).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${bars[i].count}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorOf(i),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(
                     value: top == 0 ? 0 : bars[i].count / top,
-                    minHeight: 10,
-                    color:
-                        colors?[i % colors!.length] ??
-                        theme.colorScheme.primary,
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    minHeight: 8,
+                    color: colorOf(i),
+                    backgroundColor: look.sunken
+                        ? theme.colorScheme.surfaceContainerLowest
+                        : theme.colorScheme.surfaceContainerHighest,
                   ),
                 ),
               ],
@@ -613,6 +661,7 @@ class _Bars extends StatelessWidget {
 }
 
 /// Two or three big numbers side by side, e.g. average age for men/women.
+/// In the Slate look each sits in its own small sunk tile.
 class _BigNumbers extends StatelessWidget {
   final List<(String, String, Color)> items;
   const _BigNumbers(this.items);
@@ -620,22 +669,76 @@ class _BigNumbers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final look = AppLook.of(context);
+    Widget tile(String label, String value, Color color) {
+      final body = Column(
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.displaySmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      );
+      if (!look.sunken) return body;
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: look.sunkEdge),
+        ),
+        child: CustomPaint(
+          foregroundPainter: const InsetShadowPainter(radius: 16),
+          child: Center(child: body),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          for (final (label, value, color) in items)
-            Column(
-              children: [
-                Text(
-                  value,
-                  style: theme.textTheme.displaySmall?.copyWith(color: color),
-                ),
-                Text(label),
-              ],
-            ),
+          for (final (i, (label, value, color)) in items.indexed) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: tile(label, value, color)),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// A row of progress rings (share of everyone), shown at the top of the
+/// Overview in the Slate look, like AkarCash's bill rings.
+class _RingSummary extends StatelessWidget {
+  final List<(double, String, String)> rings; // share, number, caption
+  const _RingSummary(this.rings);
+
+  @override
+  Widget build(BuildContext context) {
+    return SunkCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (final (share, number, caption) in rings)
+              ProgressRing(
+                value: share,
+                center: number,
+                caption: caption,
+                size: 84,
+              ),
+          ],
+        ),
       ),
     );
   }
