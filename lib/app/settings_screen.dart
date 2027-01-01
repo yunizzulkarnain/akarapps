@@ -10,6 +10,7 @@ import 'about_screen.dart';
 import 'app_theme.dart';
 import 'crash_report.dart';
 import 'lang.dart';
+import 'look.dart';
 import 'language_picker.dart';
 
 /// One place for the technical things: language, sync, import, saved
@@ -61,140 +62,171 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+    // Slate: each section's rows sit in one sunk card, with thin lines
+    // between. Wood: the plain list.
+    final sunk = AppLook.of(context).sunken;
+    Widget group(List<Widget> rows) {
+      if (!sunk) return Column(children: rows);
+      return SunkCard(
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 56, endIndent: 16),
+              rows[i],
+            ],
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: Text(tr('Settings', 'Tetapan'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           head(tr('General', 'Umum')),
-          ListTile(
-            leading: const Icon(Icons.translate),
-            title: Text(tr('Language', 'Bahasa')),
-            subtitle: Text(tr('English', 'Bahasa Melayu')),
-            onTap: () => pickLanguage(context),
-          ),
-          ValueListenableBuilder(
-            valueListenable: AppTheme.current,
-            builder: (context, _, _) => ListTile(
-              leading: const Icon(Icons.palette_outlined),
-              title: Text(tr('Theme', 'Tema')),
-              subtitle: Text(AppTheme.spec.name()),
-              onTap: () => pickTheme(context),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(tr('About and changelog', 'Tentang dan log perubahan')),
-            onTap: () => _go(context, const AboutScreen()),
-          ),
-          head('AkarCash'),
-          ListTile(
-            leading: const Icon(Icons.cloud_sync_outlined),
-            title: Text(tr('Cloud & Sync', 'Awan & Sync')),
-            subtitle: Text(
-              tr(
-                'Google sign-in, notes password, sync',
-                'Log masuk Google, kata laluan nota, sync',
-              ),
-            ),
-            onTap: () => _go(context, const CloudScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.upload_file),
-            title: Text(
-              tr('Import from Money Manager', 'Import dari Money Manager'),
-            ),
-            onTap: () => _go(context, const ImportScreen()),
-          ),
-          if (!kIsWeb)
+          group([
             ListTile(
-              leading: const Icon(Icons.key_off_outlined),
-              title: Text(
-                tr('Forget statement passwords', 'Lupakan kata laluan penyata'),
+              leading: const Icon(Icons.translate),
+              title: Text(tr('Language', 'Bahasa')),
+              subtitle: Text(tr('English', 'Bahasa Melayu')),
+              onTap: () => pickLanguage(context),
+            ),
+            ValueListenableBuilder(
+              valueListenable: AppTheme.current,
+              builder: (context, _, _) => ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: Text(tr('Theme', 'Tema')),
+                subtitle: Text(AppTheme.spec.name()),
+                onTap: () => pickTheme(context),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(
+                tr('About and changelog', 'Tentang dan log perubahan'),
+              ),
+              onTap: () => _go(context, const AboutScreen()),
+            ),
+          ]),
+          head('AkarCash'),
+          group([
+            ListTile(
+              leading: const Icon(Icons.cloud_sync_outlined),
+              title: Text(tr('Cloud & Sync', 'Awan & Sync')),
               subtitle: Text(
                 tr(
-                  'PDF passwords saved on this phone',
-                  'Kata laluan PDF yang disimpan di telefon ini',
+                  'Google sign-in, notes password, sync',
+                  'Log masuk Google, kata laluan nota, sync',
                 ),
               ),
-              onTap: () async {
-                if (!await _confirm(
-                  context,
-                  tr('Forget passwords?', 'Lupakan kata laluan?'),
-                  tr(
-                    'Statements will ask for their password again.',
-                    'Penyata akan minta kata laluan semula.',
-                  ),
-                )) {
-                  return;
-                }
-                await CashInbox.instance.forgetPasswords();
-                if (context.mounted) {
-                  _snack(context, tr('Forgotten', 'Sudah dilupakan'));
-                }
-              },
+              onTap: () => _go(context, const CloudScreen()),
             ),
+            ListTile(
+              leading: const Icon(Icons.upload_file),
+              title: Text(
+                tr('Import from Money Manager', 'Import dari Money Manager'),
+              ),
+              onTap: () => _go(context, const ImportScreen()),
+            ),
+            if (!kIsWeb)
+              ListTile(
+                leading: const Icon(Icons.key_off_outlined),
+                title: Text(
+                  tr(
+                    'Forget statement passwords',
+                    'Lupakan kata laluan penyata',
+                  ),
+                ),
+                subtitle: Text(
+                  tr(
+                    'PDF passwords saved on this phone',
+                    'Kata laluan PDF yang disimpan di telefon ini',
+                  ),
+                ),
+                onTap: () async {
+                  if (!await _confirm(
+                    context,
+                    tr('Forget passwords?', 'Lupakan kata laluan?'),
+                    tr(
+                      'Statements will ask for their password again.',
+                      'Penyata akan minta kata laluan semula.',
+                    ),
+                  )) {
+                    return;
+                  }
+                  await CashInbox.instance.forgetPasswords();
+                  if (context.mounted) {
+                    _snack(context, tr('Forgotten', 'Sudah dilupakan'));
+                  }
+                },
+              ),
+          ]),
           if (!kIsWeb) ...[
             head(tr('Diagnostics', 'Diagnostik')),
-            ListTile(
-              leading: const Icon(Icons.outbox_outlined),
-              title: Text(tr('Send crash reports now', 'Hantar laporan ranap')),
-              subtitle: Text(
-                tr(
-                  'To our own server (needs AkarCash sign-in). Crashlytics sends by itself.',
-                  'Ke pelayan sendiri (perlu log masuk AkarCash). Crashlytics hantar sendiri.',
+            group([
+              ListTile(
+                leading: const Icon(Icons.outbox_outlined),
+                title: Text(
+                  tr('Send crash reports now', 'Hantar laporan ranap'),
                 ),
-              ),
-              onTap: () async {
-                await CrashReport.upload();
-                if (context.mounted) _snack(context, tr('Done', 'Selesai'));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bug_report_outlined),
-              title: Text(tr('Test: Dart error', 'Ujian: ralat Dart')),
-              subtitle: Text(
-                tr(
-                  'Logs an error; the app keeps running.',
-                  'Rekod satu ralat; aplikasi terus berjalan.',
+                subtitle: Text(
+                  tr(
+                    'To our own server (needs AkarCash sign-in). Crashlytics sends by itself.',
+                    'Ke pelayan sendiri (perlu log masuk AkarCash). Crashlytics hantar sendiri.',
+                  ),
                 ),
+                onTap: () async {
+                  await CrashReport.upload();
+                  if (context.mounted) _snack(context, tr('Done', 'Selesai'));
+                },
               ),
-              onTap: () async {
-                final e = StateError('Test Dart error from Settings');
-                await CrashReport.record(e, StackTrace.current, kind: 'test');
-                await FirebaseCrashlytics.instance.recordError(
-                  e,
-                  StackTrace.current,
-                  reason: 'test from Settings',
-                );
-                if (context.mounted) {
-                  _snack(context, tr('Error logged', 'Ralat direkod'));
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.coffee_outlined),
-              title: Text(tr('Test: Android crash', 'Ujian: ranap Android')),
-              subtitle: Text(
-                tr(
-                  'Java/Kotlin exception. The app closes.',
-                  'Ralat Java/Kotlin. Aplikasi akan tutup.',
+              ListTile(
+                leading: const Icon(Icons.bug_report_outlined),
+                title: Text(tr('Test: Dart error', 'Ujian: ralat Dart')),
+                subtitle: Text(
+                  tr(
+                    'Logs an error; the app keeps running.',
+                    'Rekod satu ralat; aplikasi terus berjalan.',
+                  ),
                 ),
+                onTap: () async {
+                  final e = StateError('Test Dart error from Settings');
+                  await CrashReport.record(e, StackTrace.current, kind: 'test');
+                  await FirebaseCrashlytics.instance.recordError(
+                    e,
+                    StackTrace.current,
+                    reason: 'test from Settings',
+                  );
+                  if (context.mounted) {
+                    _snack(context, tr('Error logged', 'Ralat direkod'));
+                  }
+                },
               ),
-              onTap: () => _testCrash(context, 'testJavaCrash'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.memory),
-              title: Text(tr('Test: native crash', 'Ujian: ranap native')),
-              subtitle: Text(
-                tr(
-                  'C/C++ signal (SIGABRT), like a crash in the Flutter engine. The app closes.',
-                  'Isyarat C/C++ (SIGABRT), seperti ranap dalam enjin Flutter. Aplikasi akan tutup.',
+              ListTile(
+                leading: const Icon(Icons.coffee_outlined),
+                title: Text(tr('Test: Android crash', 'Ujian: ranap Android')),
+                subtitle: Text(
+                  tr(
+                    'Java/Kotlin exception. The app closes.',
+                    'Ralat Java/Kotlin. Aplikasi akan tutup.',
+                  ),
                 ),
+                onTap: () => _testCrash(context, 'testJavaCrash'),
               ),
-              onTap: () => _testCrash(context, 'testNativeCrash'),
-            ),
+              ListTile(
+                leading: const Icon(Icons.memory),
+                title: Text(tr('Test: native crash', 'Ujian: ranap native')),
+                subtitle: Text(
+                  tr(
+                    'C/C++ signal (SIGABRT), like a crash in the Flutter engine. The app closes.',
+                    'Isyarat C/C++ (SIGABRT), seperti ranap dalam enjin Flutter. Aplikasi akan tutup.',
+                  ),
+                ),
+                onTap: () => _testCrash(context, 'testNativeCrash'),
+              ),
+            ]),
           ],
         ],
       ),
