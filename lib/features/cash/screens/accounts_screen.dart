@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 
 import '../logic/cash_summary.dart';
 import '../logic/amount_mask.dart';
@@ -142,16 +143,73 @@ class _AccountsScreenState extends State<AccountsScreen> {
     int sumOf(Iterable<CashAccount> list) =>
         list.fold(0, (s, a) => s + balanceOf(a, entries));
     final theme = Theme.of(context);
+    Widget tile(CashAccount a) => ListTile(
+      title: Text(a.name),
+      trailing: Text(showRm(balanceOf(a, entries))),
+      // Tap: its transactions. Long-press (or the pencil there): edit.
+      onTap: () async {
+        final r = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(builder: (_) => AccountScreen(account: a)),
+        );
+        if (r == 'edit' && mounted) await _edit(a);
+      },
+      onLongPress: () => _edit(a),
+    );
+    final total = ListTile(
+      title: Text(tr('Total of all accounts', 'Jumlah semua akaun')),
+      trailing: Text(
+        showRm(sumOf(book.accounts)),
+        style: theme.textTheme.titleMedium,
+      ),
+    );
+
+    // Slate: the total and each group sit in their own sunk card.
+    if (AppLook.of(context).sunken) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
+        children: [
+          SunkCard(margin: const EdgeInsets.only(bottom: 12), child: total),
+          for (final g in groups.entries)
+            SunkCard(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                    child: Row(
+                      children: [
+                        Text(
+                          g.key,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          showRm(sumOf(g.value)),
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (var i = 0; i < g.value.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    tile(g.value[i]),
+                  ],
+                  const SizedBox(height: 4),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.only(bottom: 88),
       children: [
-        ListTile(
-          title: Text(tr('Total of all accounts', 'Jumlah semua akaun')),
-          trailing: Text(
-            showRm(sumOf(book.accounts)),
-            style: theme.textTheme.titleMedium,
-          ),
-        ),
+        total,
         for (final g in groups.entries) ...[
           Container(
             color: theme.colorScheme.surfaceContainerHighest,
@@ -164,20 +222,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               ],
             ),
           ),
-          for (final a in g.value)
-            ListTile(
-              title: Text(a.name),
-              trailing: Text(showRm(balanceOf(a, entries))),
-              // Tap: its transactions. Long-press (or the pencil there): edit.
-              onTap: () async {
-                final r = await Navigator.push<String>(
-                  context,
-                  MaterialPageRoute(builder: (_) => AccountScreen(account: a)),
-                );
-                if (r == 'edit' && mounted) await _edit(a);
-              },
-              onLongPress: () => _edit(a),
-            ),
+          for (final a in g.value) tile(a),
         ],
       ],
     );
