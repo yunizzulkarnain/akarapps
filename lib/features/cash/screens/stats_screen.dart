@@ -17,6 +17,25 @@ import 'entry_edit_screen.dart';
 import 'pattern_screen.dart';
 import 'ai_chat_screen.dart';
 
+/// A group of rows: a sunk card in themes that use them (Slate), a plain
+/// column in the others (Wood), so Wood looks as before.
+Widget statsSection(
+  BuildContext context,
+  List<Widget> children, {
+  EdgeInsets padding = const EdgeInsets.symmetric(vertical: 8),
+}) {
+  final column = Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: children,
+  );
+  if (!AppLook.of(context).sunken) return column;
+  return SunkCard(
+    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+    child: Padding(padding: padding, child: column),
+  );
+}
+
 /// Chart colours, one per slice (repeats after 10).
 const chartColors = [
   Color(0xFFE5534B),
@@ -363,25 +382,30 @@ class _StatsScreenState extends State<StatsScreen> {
             ),
           ),
         if (often.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(
-              tr('Small but often', 'Kecil tapi kerap'),
-              style: theme.textTheme.titleSmall,
+          if (AppLook.of(context).sunken) const SizedBox(height: 12),
+          statsSection(context, [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                tr('Small but often', 'Kecil tapi kerap'),
+                style: theme.textTheme.titleSmall,
+              ),
             ),
-          ),
-          for (final m in often.take(5)) row(m),
-          const Divider(),
+            for (final m in often.take(5)) row(m),
+          ]),
+          if (!AppLook.of(context).sunken) const Divider(),
         ],
         if (top.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              tr('Where the money goes', 'Ke mana duit pergi'),
-              style: theme.textTheme.titleSmall,
+          statsSection(context, [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                tr('Where the money goes', 'Ke mana duit pergi'),
+                style: theme.textTheme.titleSmall,
+              ),
             ),
-          ),
-        for (final m in top) row(m),
+            for (final m in top) row(m),
+          ]),
       ],
     );
   }
@@ -394,11 +418,12 @@ class _StatsScreenState extends State<StatsScreen> {
     final slices = byCategory(entries, income: _income);
     final whole = _income ? totals.incomeSen : totals.expenseSen;
     final theme = Theme.of(context);
+    final sunk = AppLook.of(context).sunken;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
-        if (_searching) _searchHeader(source),
+        if (_searching) statsSection(context, [_searchHeader(source)]),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -443,31 +468,45 @@ class _StatsScreenState extends State<StatsScreen> {
             padding: const EdgeInsets.all(48),
             child: Center(child: Text(tr('Nothing here yet', 'Tiada data'))),
           )
-        else ...[
-          SizedBox(
-            height: 220,
-            child: CustomPaint(
-              painter: DonutPainter([for (final s in slices) s.sen]),
-              child: Center(
-                child: Text(showRm(whole), style: theme.textTheme.titleMedium),
+        else
+          statsSection(
+            context,
+            padding: const EdgeInsets.only(top: 12, bottom: 8),
+            [
+              SizedBox(
+                height: 220,
+                child: CustomPaint(
+                  painter: DonutPainter([for (final s in slices) s.sen]),
+                  child: Center(
+                    child: Text(
+                      showRm(whole),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (var i = 0; i < slices.length; i++)
+                _sliceTile(book, slices[i], i, whole, range),
+            ],
+          ),
+        if (!sunk) const Divider(height: 32),
+        statsSection(
+          context,
+          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                tr('Last 6 months', '6 bulan terakhir'),
+                style: theme.textTheme.titleMedium,
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < slices.length; i++)
-            _sliceTile(book, slices[i], i, whole, range),
-        ],
-        const Divider(height: 32),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            tr('Last 6 months', '6 bulan terakhir'),
-            style: theme.textTheme.titleMedium,
-          ),
+            _trend(source, range.$1),
+          ],
         ),
-        _trend(source, range.$1),
         if (_searching) ...[
-          const Divider(height: 32),
+          if (!sunk) const Divider(height: 32),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
@@ -771,115 +810,121 @@ class _CategoryStatsScreenState extends State<CategoryStatsScreen> {
             ),
           ],
         ),
-        ListTile(
-          title: Text(tr('Total', 'Jumlah')),
-          subtitle: Text(_change(whole, wholeBefore, prev)),
-          trailing: Text(showRm(whole), style: theme.textTheme.titleMedium),
-        ),
-        // The last 6 periods of this category; the shown one is the last bar.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: SizedBox(
-            height: 110,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: BarsPainter([
-                for (final h in history) (0, h.$2),
-              ], gridColor: theme.dividerColor),
+        statsSection(context, [
+          ListTile(
+            title: Text(tr('Total', 'Jumlah')),
+            subtitle: Text(_change(whole, wholeBefore, prev)),
+            trailing: Text(showRm(whole), style: theme.textTheme.titleMedium),
+          ),
+          // The last 6 periods of this category; the shown one is the last bar.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: SizedBox(
+              height: 110,
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: BarsPainter([
+                  for (final h in history) (0, h.$2),
+                ], gridColor: theme.dividerColor),
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(
-            children: [
-              for (final h in history)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _anchor = h.$1.$1),
-                    child: Column(
-                      children: [
-                        Text(_short(h.$1), style: theme.textTheme.bodySmall),
-                        Text(
-                          AmountMask.hidden.value
-                              ? '•••'
-                              : (h.$2 / 100).toStringAsFixed(0),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Row(
+              children: [
+                for (final h in history)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _anchor = h.$1.$1),
+                      child: Column(
+                        children: [
+                          Text(_short(h.$1), style: theme.textTheme.bodySmall),
+                          Text(
+                            AmountMask.hidden.value
+                                ? '•••'
+                                : (h.$2 / 100).toStringAsFixed(0),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ),
-        if (subs.length > 1)
-          SizedBox(
-            height: 180,
-            child: CustomPaint(
-              painter: DonutPainter([for (final s in subs) s.sen]),
-              child: Center(child: Text(showRm(whole))),
+              ],
             ),
           ),
-        for (var i = 0; i < subs.length + gone.length; i++)
-          () {
-            final s = i < subs.length ? subs[i] : gone[i - subs.length];
-            final change = _change(s.sen, prevSubs[s.key] ?? 0, prev);
-            return ListTile(
-              leading: CircleAvatar(
-                radius: 8,
-                backgroundColor: i < subs.length
-                    ? sliceColor(i)
-                    : theme.disabledColor,
+        ]),
+        statsSection(context, [
+          if (subs.length > 1)
+            SizedBox(
+              height: 180,
+              child: CustomPaint(
+                painter: DonutPainter([for (final s in subs) s.sen]),
+                child: Center(child: Text(showRm(whole))),
               ),
+            ),
+          for (var i = 0; i < subs.length + gone.length; i++)
+            () {
+              final s = i < subs.length ? subs[i] : gone[i - subs.length];
+              final change = _change(s.sen, prevSubs[s.key] ?? 0, prev);
+              return ListTile(
+                leading: CircleAvatar(
+                  radius: 8,
+                  backgroundColor: i < subs.length
+                      ? sliceColor(i)
+                      : theme.disabledColor,
+                ),
+                title: Text(
+                  s.key.isEmpty
+                      ? tr('(no subcategory)', '(tiada subkategori)')
+                      : s.key,
+                ),
+                subtitle: Text(
+                  [
+                    if (whole > 0) '${percent(s.sen, whole)}%',
+                    if (change.isNotEmpty) change,
+                  ].join(' · '),
+                  style: changeStyle,
+                ),
+                trailing: Text(showRm(s.sen)),
+              );
+            }(),
+        ]),
+        if (!AppLook.of(context).sunken) const Divider(),
+        statsSection(context, [
+          for (final e in entries)
+            ListTile(
+              dense: true,
               title: Text(
-                s.key.isEmpty
-                    ? tr('(no subcategory)', '(tiada subkategori)')
-                    : s.key,
+                [
+                  if (e.sub.isNotEmpty) e.sub,
+                  if (e.note.isNotEmpty) e.note,
+                ].join(' · '),
               ),
               subtitle: Text(
-                [
-                  if (whole > 0) '${percent(s.sen, whole)}%',
-                  if (change.isNotEmpty) change,
-                ].join(' · '),
-                style: changeStyle,
+                '${e.time.day}/${e.time.month}/${e.time.year} · '
+                '${book.accountById(e.accountId)?.name ?? '?'}',
               ),
-              trailing: Text(showRm(s.sen)),
-            );
-          }(),
-        const Divider(),
-        for (final e in entries)
-          ListTile(
-            dense: true,
-            title: Text(
-              [
-                if (e.sub.isNotEmpty) e.sub,
-                if (e.note.isNotEmpty) e.note,
-              ].join(' · '),
+              trailing: Text(showRm(e.amountSen)),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => EntryEditScreen(entry: e)),
+              ),
             ),
-            subtitle: Text(
-              '${e.time.day}/${e.time.month}/${e.time.year} · '
-              '${book.accountById(e.accountId)?.name ?? '?'}',
-            ),
-            trailing: Text(showRm(e.amountSen)),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => EntryEditScreen(entry: e)),
-            ),
-          ),
-        if (entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(32),
-            child: Center(
-              child: Text(
-                tr(
-                  'Nothing here in this period',
-                  'Tiada data dalam tempoh ini',
+          if (entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Center(
+                child: Text(
+                  tr(
+                    'Nothing here in this period',
+                    'Tiada data dalam tempoh ini',
+                  ),
+                  style: theme.textTheme.bodyMedium,
                 ),
-                style: theme.textTheme.bodyMedium,
               ),
             ),
-          ),
+        ]),
       ],
     );
   }
