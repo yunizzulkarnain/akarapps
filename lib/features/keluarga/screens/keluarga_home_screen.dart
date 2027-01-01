@@ -6,6 +6,7 @@ import '../../../app/look.dart';
 import '../../../app/lang.dart';
 import '../../../app/language_picker.dart';
 import '../../cash/cloud/google_button.dart';
+import '../cloud/keluarga_api.dart';
 import '../cloud/keluarga_cloud.dart';
 import '../models/family_tree.dart';
 import 'members_view.dart';
@@ -372,43 +373,101 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
 
   Widget _treeList(BuildContext context) {
     final theme = Theme.of(context);
+    Widget header(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+    Widget treeTile(TreeInfo t) {
+      final mine = t.role == 'owner';
+      final color = mine
+          ? theme.colorScheme.primary
+          : theme.colorScheme.secondary;
+      return ListTile(
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.18),
+          foregroundColor: color,
+          child: const Icon(Icons.account_tree_outlined, size: 20),
+        ),
+        title: Text(t.name),
+        subtitle: Text(
+          mine
+              ? tr('Yours', 'Milik anda')
+              : tr('Shared by ${t.owner}', 'Dikongsi oleh ${t.owner}'),
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => cloud.openTree(t),
+      );
+    }
+
+    final mine = cloud.trees.where((t) => t.role == 'owner').toList();
+    final shared = cloud.trees.where((t) => t.role != 'owner').toList();
     return RefreshIndicator(
       onRefresh: cloud.refreshTrees,
+      // Slate look, like AkarCash: purple headers, trees grouped in sunk
+      // cards, a full-width button, and a note card at the bottom.
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
-          Text(
-            tr('Your family trees', 'Salasilah anda'),
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          for (final t in cloud.trees)
-            SunkCard(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              child: ListTile(
-                leading: const Icon(Icons.account_tree),
-                title: Text(t.name),
-                subtitle: Text(
-                  t.role == 'owner'
-                      ? tr('Yours', 'Milik anda')
-                      : tr('Shared by ${t.owner}', 'Dikongsi oleh ${t.owner}'),
+          if (cloud.trees.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 24, bottom: 8),
+              child: _hero(
+                Icons.account_tree_outlined,
+                tr('No family tree yet', 'Belum ada salasilah'),
+                tr(
+                  'Start your own, or ask family to invite you.',
+                  'Mula sendiri, atau minta keluarga jemput anda.',
                 ),
-                onTap: () => cloud.openTree(t),
               ),
             ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            icon: const Icon(Icons.add),
-            label: Text(tr('Start a new tree', 'Mula salasilah baru')),
-            onPressed: _newTree,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            tr(
-              'Joining your family\'s tree? Ask the owner to invite ${cloud.email}, then pull down to refresh.',
-              'Mahu sertai salasilah keluarga? Minta pemilik jemput ${cloud.email}, kemudian tarik ke bawah untuk muat semula.',
+          if (mine.isNotEmpty) ...[
+            header(tr('Your trees', 'Salasilah anda')),
+            SunkCard(
+              child: Column(children: [for (final t in mine) treeTile(t)]),
             ),
-            style: theme.textTheme.bodySmall,
+          ],
+          if (shared.isNotEmpty) ...[
+            header(tr('Shared with you', 'Dikongsi dengan anda')),
+            SunkCard(
+              child: Column(children: [for (final t in shared) treeTile(t)]),
+            ),
+          ],
+          const SizedBox(height: 20),
+          Padding(
+            // Same width as the cards above.
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.add),
+              label: Text(tr('Start a new tree', 'Mula salasilah baru')),
+              onPressed: _newTree,
+            ),
+          ),
+          const SizedBox(height: 20),
+          SunkCard(
+            child: ListTile(
+              leading: Icon(
+                Icons.mail_outline,
+                color: theme.colorScheme.tertiary,
+              ),
+              title: Text(
+                tr(
+                  'Joining your family\'s tree?',
+                  'Mahu sertai salasilah keluarga?',
+                ),
+              ),
+              subtitle: Text(
+                tr(
+                  'Ask the owner to invite ${cloud.email}, then pull down to refresh.',
+                  'Minta pemilik jemput ${cloud.email}, kemudian tarik ke bawah untuk muat semula.',
+                ),
+              ),
+            ),
           ),
         ],
       ),
