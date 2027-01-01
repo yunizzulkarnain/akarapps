@@ -272,6 +272,8 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (c) => _CategorySheet(
+        book: book,
+        income: _type == EntryType.income,
         categories: cats,
         initialCategoryId: _categoryId,
         initialSub: _sub,
@@ -654,10 +656,14 @@ class _FieldRow extends StatelessWidget {
 /// Bottom sheet: categories on the left, the chosen one's subcategories on
 /// the right. Returns (category id, subcategory or '').
 class _CategorySheet extends StatefulWidget {
+  final CashBook book;
+  final bool income;
   final List<CashCategory> categories;
   final String? initialCategoryId;
   final String initialSub;
   const _CategorySheet({
+    required this.book,
+    required this.income,
     required this.categories,
     required this.initialCategoryId,
     required this.initialSub,
@@ -669,66 +675,149 @@ class _CategorySheet extends StatefulWidget {
 
 class _CategorySheetState extends State<_CategorySheet> {
   late String? _open = widget.initialCategoryId;
+  late final List<CashCategory> _cats = [...widget.categories];
+  bool _sorting = false;
+
+  /// Drag a category to a new place; every category gets its new position.
+  Future<void> _moveCategory(int from, int to) async {
+    setState(() => _cats.insert(to, _cats.removeAt(from)));
+    for (var i = 0; i < _cats.length; i++) {
+      if (_cats[i].order != i) {
+        _cats[i] = _cats[i].copyWith(order: i);
+        await widget.book.putCategory(_cats[i]);
+      }
+    }
+  }
+
+  /// Drag a subcategory of the open category to a new place.
+  Future<void> _moveSub(CashCategory c, int from, int to) async {
+    final subs = [...c.subs];
+    subs.insert(to, subs.removeAt(from));
+    final updated = c.copyWith(subs: subs);
+    setState(() => _cats[_cats.indexWhere((x) => x.id == c.id)] = updated);
+    await widget.book.putCategory(updated);
+  }
+
+  Widget _catTile(CashCategory c, int i) => ListTile(
+    key: ValueKey(c.id),
+    leading: Text(c.emoji, style: const TextStyle(fontSize: 20)),
+    title: Text(c.name),
+    trailing: _sorting
+        ? ReorderableDragStartListener(
+            index: i,
+            child: const Icon(Icons.drag_handle),
+          )
+        : c.subs.isEmpty
+        ? null
+        : const Icon(Icons.chevron_right),
+    selected: c.id == _open,
+    onTap: () {
+      // No subcategories: done. Otherwise show them.
+      if (c.subs.isEmpty) {
+        if (!_sorting) Navigator.pop(context, (c.id, ''));
+      } else {
+        setState(() => _open = c.id);
+      }
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final open = widget.categories.where((c) => c.id == _open).firstOrNull;
+    final open = _cats.where((c) => c.id == _open).firstOrNull;
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.6,
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: ListView(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
                 children: [
-                  for (final c in widget.categories)
-                    ListTile(
-                      leading: Text(
-                        c.emoji,
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                      title: Text(c.name),
-                      trailing: c.subs.isEmpty
-                          ? null
-                          : const Icon(Icons.chevron_right),
-                      selected: c.id == _open,
-                      onTap: () {
-                        // No subcategories: done. Otherwise show them.
-                        if (c.subs.isEmpty) {
-                          Navigator.pop(context, (c.id, ''));
-                        } else {
-                          setState(() => _open = c.id);
-                        }
-                      },
+                  Expanded(
+                    child: Text(
+                      _sorting
+                          ? tr('Drag ≡ to sort', 'Seret ≡ untuk susun')
+                          : '',
+                      style: TextStyle(color: theme.hintColor),
                     ),
+                  ),
+                  TextButton.icon(
+                    icon: Icon(_sorting ? Icons.check : Icons.sort),
+                    label: Text(
+                      _sorting ? tr('Done', 'Siap') : tr('Sort', 'Susun'),
+                    ),
+                    onPressed: () => setState(() => _sorting = !_sorting),
+                  ),
                 ],
               ),
             ),
-            VerticalDivider(width: 1, color: theme.dividerColor),
             Expanded(
-              child: open == null || open.subs.isEmpty
-                  ? const SizedBox()
-                  : ListView(
-                      children: [
-                        ListTile(
-                          title: Text(
-                            tr('(no subcategory)', '(tiada subkategori)'),
-                            style: TextStyle(color: theme.hintColor),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _sorting
+                        ? ReorderableListView(
+                            buildDefaultDragHandles: false,
+                            onReorderItem: _moveCategory,
+                            children: [
+                              for (var i = 0; i < _cats.length; i++)
+                                _catTile(_cats[i], i),
+                            ],
+                          )
+                        : ListView(
+                            children: [
+                              for (var i = 0; i < _cats.length; i++)
+                                _catTile(_cats[i], i),
+                            ],
                           ),
-                          onTap: () => Navigator.pop(context, (open.id, '')),
-                        ),
-                        for (final s in open.subs)
-                          ListTile(
-                            title: Text(s),
-                            selected:
-                                open.id == widget.initialCategoryId &&
-                                s == widget.initialSub,
-                            onTap: () => Navigator.pop(context, (open.id, s)),
+                  ),
+                  VerticalDivider(width: 1, color: theme.dividerColor),
+                  Expanded(
+                    child: open == null || open.subs.isEmpty
+                        ? const SizedBox()
+                        : _sorting
+                        ? ReorderableListView(
+                            buildDefaultDragHandles: false,
+                            onReorderItem: (a, b) => _moveSub(open, a, b),
+                            children: [
+                              for (var i = 0; i < open.subs.length; i++)
+                                ListTile(
+                                  key: ValueKey('${open.id}/${open.subs[i]}'),
+                                  title: Text(open.subs[i]),
+                                  trailing: ReorderableDragStartListener(
+                                    index: i,
+                                    child: const Icon(Icons.drag_handle),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : ListView(
+                            children: [
+                              ListTile(
+                                title: Text(
+                                  tr('(no subcategory)', '(tiada subkategori)'),
+                                  style: TextStyle(color: theme.hintColor),
+                                ),
+                                onTap: () =>
+                                    Navigator.pop(context, (open.id, '')),
+                              ),
+                              for (final s in open.subs)
+                                ListTile(
+                                  title: Text(s),
+                                  selected:
+                                      open.id == widget.initialCategoryId &&
+                                      s == widget.initialSub,
+                                  onTap: () =>
+                                      Navigator.pop(context, (open.id, s)),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
