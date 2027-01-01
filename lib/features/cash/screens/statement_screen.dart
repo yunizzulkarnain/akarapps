@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../cloud/cash_inbox.dart';
 import '../logic/amount_mask.dart';
 import '../models/cash_models.dart';
@@ -280,7 +281,7 @@ class _StatementScreenState extends State<StatementScreen> {
               _gapCard(balanceGap(_st, book.entries, book.accountById(acc)!)),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: SegmentedButton<LineState>(
+                child: PillTabs<LineState>(
                   segments: [
                     ButtonSegment(
                       value: LineState.missing,

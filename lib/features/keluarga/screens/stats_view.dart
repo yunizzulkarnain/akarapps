@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../logic/family_stats.dart';
 import '../logic/relations.dart';
 import '../models/family_tree.dart';
@@ -510,7 +511,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return SunkCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),

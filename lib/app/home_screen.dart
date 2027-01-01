@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'lang.dart';
+import 'look.dart';
 import 'settings_screen.dart';
 import 'modules.dart';
 
@@ -45,7 +46,8 @@ class HomeScreen extends StatelessWidget {
         crossAxisSpacing: 12,
         children: [
           for (final m in visibleModules)
-            Card(
+            SunkCard(
+              margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => Navigator.push(

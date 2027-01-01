@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'lang.dart';
+import 'look.dart';
 
 /// Screen changes without snapshot images. Android's default transition
 /// takes a picture of each screen to animate it; on some phones (Redmi,
@@ -101,6 +102,7 @@ ThemeData _slate() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    extensions: const [AppLook(sunken: true, pillTabs: true, rings: true)],
     scaffoldBackgroundColor: SlateColors.base,
     pageTransitionsTheme: noSnapshots,
     appBarTheme: const AppBarTheme(

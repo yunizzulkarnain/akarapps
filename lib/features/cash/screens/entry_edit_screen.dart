@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../logic/money.dart';
 import '../logic/cash_summary.dart';
 import '../models/cash_models.dart';
@@ -456,7 +457,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
       // 1. Expense / Income / Transfer
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: SegmentedButton<EntryType>(
+        child: PillTabs<EntryType>(
           segments: [
             ButtonSegment(
               value: EntryType.expense,

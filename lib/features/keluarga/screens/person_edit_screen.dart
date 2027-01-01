@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../cloud/keluarga_cloud.dart';
 import '../models/family_tree.dart';
 import '../models/records.dart';
@@ -399,7 +400,7 @@ class _PersonFormState extends State<_PersonForm> {
                       onFieldSubmitted: (_) => _save(),
                     ),
                     const SizedBox(height: 12),
-                    SegmentedButton<String>(
+                    PillTabs<String>(
                       segments: [
                         ButtonSegment(
                           value: 'm',

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../logic/cash_summary.dart';
 import '../logic/amount_mask.dart';
 import '../logic/merchants.dart';
@@ -416,7 +417,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SegmentedButton<bool>(
+          child: PillTabs<bool>(
             segments: [
               ButtonSegment(
                 value: true,

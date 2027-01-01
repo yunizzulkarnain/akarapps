@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../logic/amount_mask.dart';
 import '../logic/bills.dart';
 import '../logic/money.dart';
@@ -221,20 +222,38 @@ class _BillsScreenState extends State<BillsScreen> {
           _history(book),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr(
-                    '$paid of ${list.length} paid',
-                    '$paid daripada ${list.length} dibayar',
+            child: AppLook.of(context).rings
+                ? Row(
+                    children: [
+                      ProgressRing(
+                        value: paid / list.length,
+                        center: '$paid',
+                        caption: tr('of ${list.length}', 'dari ${list.length}'),
+                      ),
+                      const SizedBox(width: 16),
+                      Text(
+                        tr(
+                          '$paid of ${list.length} paid',
+                          '$paid daripada ${list.length} dibayar',
+                        ),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr(
+                          '$paid of ${list.length} paid',
+                          '$paid daripada ${list.length} dibayar',
+                        ),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: paid / list.length),
+                    ],
                   ),
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                LinearProgressIndicator(value: paid / list.length),
-              ],
-            ),
           ),
           for (final s in list) _tile(book, s),
         ],
