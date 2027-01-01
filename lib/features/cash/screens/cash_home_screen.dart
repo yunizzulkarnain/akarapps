@@ -10,6 +10,7 @@ import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import '../../../app/app_theme.dart';
+import '../../../app/look.dart';
 import '../../../app/settings_screen.dart';
 import '../cloud/cash_cloud.dart';
 import '../cloud/cash_inbox.dart';
@@ -238,12 +239,14 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
             ),
           ],
         ),
-        Row(
-          children: [
-            _total(tr('Income', 'Masuk'), totals.incomeSen, incomeColor),
-            _total(tr('Expense', 'Keluar'), totals.expenseSen, expenseColor),
-            _total(tr('Net', 'Baki'), totals.netSen, null),
-          ],
+        _totalsBox(
+          Row(
+            children: [
+              _total(tr('Income', 'Masuk'), totals.incomeSen, incomeColor),
+              _total(tr('Expense', 'Keluar'), totals.expenseSen, expenseColor),
+              _total(tr('Net', 'Baki'), totals.netSen, null),
+            ],
+          ),
         ),
         _inboxCard(),
         _billsCard(book),
@@ -283,7 +286,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Card(
+              child: SunkCard(
                 margin: EdgeInsets.zero,
                 child: ListTile(
                   dense: true,
@@ -318,7 +321,7 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
     final done = paid == list.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Card(
+      child: SunkCard(
         margin: EdgeInsets.zero,
         child: ListTile(
           dense: true,
@@ -348,6 +351,18 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
       ),
     );
   }
+
+  /// The month's totals: sunk into the page in themes that use sunk cards
+  /// (Slate), plain in the others (Wood).
+  Widget _totalsBox(Widget row) => AppLook.of(context).sunken
+      ? SunkCard(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: row,
+          ),
+        )
+      : row;
 
   Widget _total(String label, int sen, Color? color) => Expanded(
     child: Column(
