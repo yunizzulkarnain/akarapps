@@ -14,6 +14,7 @@ import 'app/modules.dart';
 import 'features/solat/services/prayer_notifications.dart';
 import 'features/cash/cloud/cash_cloud.dart';
 import 'features/cash/logic/amount_mask.dart';
+import 'features/cash/services/bill_notifications.dart';
 import 'features/cash/services/cash_book.dart';
 
 Future<void> main() async {
@@ -27,6 +28,8 @@ Future<void> main() async {
   // AkarCash auto-sync on from the start (not only once its screen opens),
   // so a quick add from the home screen widget reaches the cloud too.
   CashBook.open().then(CashCloud.instance.attach).catchError((_) {});
+  // Reminders for monthly payments (if turned on in Monthly payments).
+  if (!kIsWeb) CashBook.open().then(BillNotifications.watch).catchError((_) {});
   // Send crash reports saved last time (needs AkarCash sign-in).
   if (!kIsWeb) CrashReport.upload();
 }
@@ -97,8 +100,9 @@ class _AkarAppsState extends State<AkarApps> {
         .catchError((_) {});
   }
 
+  // Payload "solat" or "cash/bills" (module, then a deeper screen).
   void _openModule(String? id) =>
-      _openFromWidget(id == null ? null : Uri(host: id));
+      _openFromWidget(id == null ? null : Uri.tryParse('akarapps://$id'));
 
   // The same link can arrive twice (on launch and on resume, or from the
   // widget and the notification check). Opening it again would close the

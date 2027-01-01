@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'lang.dart';
 
+import '../features/cash/screens/bills_screen.dart';
 import '../features/cash/screens/cash_home_screen.dart';
 import '../features/cash/screens/entry_edit_screen.dart';
 import '../features/keluarga/screens/keluarga_home_screen.dart';
@@ -64,7 +65,9 @@ final modules = <AppModule>[
     Icons.account_balance_wallet,
     (_) => const CashHomeScreen(),
     // Widget quick-add buttons: akarapps://cash/add?cat=<category id>
-    linkBuilder: (link) => link.path == '/add'
+    linkBuilder: (link) => link.path == '/bills'
+        ? BillsScreen(month: DateTime.now())
+        : link.path == '/add'
         ? EntryEditScreen(presetCategoryId: link.queryParameters['cat'])
         : null,
   ),

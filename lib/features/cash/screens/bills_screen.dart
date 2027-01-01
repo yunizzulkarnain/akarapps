@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
@@ -5,6 +6,7 @@ import '../logic/amount_mask.dart';
 import '../logic/bills.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
+import '../services/bill_notifications.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor;
 import 'entry_edit_screen.dart';
@@ -29,6 +31,42 @@ class _BillsScreenState extends State<BillsScreen> {
   void initState() {
     super.initState();
     CashBook.open().then((b) => setState(() => _book = b));
+    if (!kIsWeb) {
+      BillNotifications.isEnabled().then((v) => setState(() => _notify = v));
+    }
+  }
+
+  bool _notify = false;
+
+  Future<void> _toggleNotify() async {
+    final on = !_notify;
+    var ok = true;
+    if (on) {
+      ok = await BillNotifications.enable();
+    } else {
+      await BillNotifications.disable();
+    }
+    if (!mounted) return;
+    setState(() => _notify = on && ok);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          !ok
+              ? tr(
+                  'Notifications are not allowed for AkarApps',
+                  'Notifikasi tidak dibenarkan untuk AkarApps',
+                )
+              : on
+              ? tr(
+                  'Reminders on: 9am the day before, on the day, and 2 days '
+                      'after if not paid',
+                  'Peringatan hidup: 9 pagi sehari sebelum, pada hari itu, '
+                      'dan 2 hari selepas jika belum dibayar',
+                )
+              : tr('Reminders off', 'Peringatan dimatikan'),
+        ),
+      ),
+    );
   }
 
   Future<void> _go(Widget screen) =>
@@ -41,6 +79,16 @@ class _BillsScreenState extends State<BillsScreen> {
       appBar: AppBar(
         title: Text(tr('Monthly payments', 'Bayaran bulanan')),
         actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: tr('Reminders', 'Peringatan'),
+              icon: Icon(
+                _notify
+                    ? Icons.notifications_active
+                    : Icons.notifications_off_outlined,
+              ),
+              onPressed: _toggleNotify,
+            ),
           IconButton(
             tooltip: tr('Find them in my history', 'Cari dalam sejarah'),
             icon: const Icon(Icons.auto_awesome),

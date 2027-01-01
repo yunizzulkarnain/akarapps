@@ -33,17 +33,20 @@ class PrayerNotifications {
 
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+  static void Function(String? payload)? _onTap;
 
   /// Sets up the plugin. [onTap] gets the payload ("solat") when the user
   /// taps a reminder while the app is running. Safe to call more than once.
   static Future<void> init({void Function(String? payload)? onTap}) async {
+    // Bill reminders may init first (without onTap): keep the latest one.
+    if (onTap != null) _onTap = onTap;
     if (_ready) return;
     setupTimeZone();
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@drawable/ic_notification'),
       ),
-      onDidReceiveNotificationResponse: (r) => onTap?.call(r.payload),
+      onDidReceiveNotificationResponse: (r) => _onTap?.call(r.payload),
     );
     _ready = true;
   }
@@ -105,11 +108,19 @@ class PrayerNotifications {
     return true;
   }
 
+  /// Removes scheduled prayer reminders only (bill reminders use ids from
+  /// 900000000 up and stay).
+  static Future<void> _cancelOurs() async {
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (p.id < 900000000) await _plugin.cancel(id: p.id);
+    }
+  }
+
   /// Turns reminders off and removes all scheduled ones.
   static Future<void> disable() async {
     await init();
     await (await SharedPreferences.getInstance()).setBool(_enabledKey, false);
-    await _plugin.cancelAllPendingNotifications();
+    await _cancelOurs();
   }
 
   /// Replaces all scheduled reminders with fresh ones from [days].
@@ -119,7 +130,7 @@ class PrayerNotifications {
       if (!await isEnabled()) return;
       await init();
       await Lang.load(); // the background job starts without the app's language
-      await _plugin.cancelAllPendingNotifications();
+      await _cancelOurs();
       final exact = await _android?.canScheduleExactNotifications() ?? false;
       final details = _details();
       for (final r in plan(days, DateTime.now())) {

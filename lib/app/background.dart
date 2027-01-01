@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../features/cash/services/bill_notifications.dart';
 import '../features/keluarga/services/keluarga_widget_sync.dart';
 import '../features/solat/services/background_refresh.dart';
 import 'lang.dart';
@@ -14,6 +15,7 @@ import 'lang.dart';
 final List<Future<void> Function()> _dailyJobs = [
   refreshSolat,
   refreshKeluargaWidget,
+  BillNotifications.refresh,
 ];
 
 const _taskName = 'akarapps-daily-refresh';
