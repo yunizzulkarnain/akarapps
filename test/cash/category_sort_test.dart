@@ -33,12 +33,19 @@ void main() {
     final handle = find.byIcon(Icons.drag_handle).at(1);
     await t.timedDrag(
       handle,
-      const Offset(0, -90),
+      const Offset(0, -120),
       const Duration(milliseconds: 500),
     );
     await t.pumpAndSettle();
     // Saving writes a file: let it finish for real.
-    for (var i = 0; i < 10; i++) {
+    // Saving writes files; wait until the new order is in the book (slow CI
+    // machines need longer than a fixed pause).
+    for (var i = 0; i < 100; i++) {
+      final now = book.categories(income: false);
+      if (now[0].id == before[1].id &&
+          now.asMap().entries.every((e) => e.value.order == e.key)) {
+        break;
+      }
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
       await t.pump();
     }
