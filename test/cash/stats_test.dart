@@ -68,4 +68,32 @@ void main() {
     expect(m.first.$2.expenseSen, 100);
     expect(m.last.$2.expenseSen, 200);
   });
+
+  test('category history: last 6 months of one category, oldest first', () {
+    CashEntry e(int sen, DateTime t, String cat) => CashEntry(
+      type: EntryType.expense,
+      amountSen: sen,
+      accountId: 'a',
+      categoryId: cat,
+      time: t,
+    );
+    final all = [
+      e(112155, DateTime(2027, 1, 1), 'bil'),
+      e(18120, DateTime(2027, 1, 3), 'bil'),
+      e(112155, DateTime(2026, 12, 3), 'bil'),
+      e(16015, DateTime(2026, 12, 3), 'bil'),
+      e(999, DateTime(2026, 12, 5), 'makan'),
+      e(112155, DateTime(2026, 7, 1), 'bil'), // 7th month back: not shown
+    ];
+    final h = categoryHistory(
+      all,
+      'bil',
+      StatsPeriod.month,
+      DateTime(2027, 1, 15),
+    );
+    expect(h.length, 6);
+    expect(h.first.$1.$1, DateTime(2026, 8));
+    expect(h.last.$1.$1, DateTime(2027, 1));
+    expect(h.map((x) => x.$2), [0, 0, 0, 0, 128170, 130275]);
+  });
 }

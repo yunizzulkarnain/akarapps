@@ -82,3 +82,22 @@ List<(DateTime, Totals)> monthlyTrend(
 /// Whole-number percent of [part] in [whole], e.g. 34.
 int percent(int part, int whole) =>
     whole == 0 ? 0 : (part * 100 / whole).round();
+
+/// Totals of one category for the [count] periods ending with the one
+/// containing [anchor], oldest first: ((start, end), sen).
+List<((DateTime, DateTime), int)> categoryHistory(
+  Iterable<CashEntry> all,
+  String categoryId,
+  StatsPeriod p,
+  DateTime anchor, {
+  int count = 6,
+}) => [
+  for (var i = count - 1; i >= 0; i--)
+    () {
+      final r = periodRange(p, shiftPeriod(p, anchor, -i));
+      final sen = inRange(all, r)
+          .where((e) => e.categoryId == categoryId && !e.isTransfer)
+          .fold(0, (s, e) => s + e.amountSen);
+      return (r, sen);
+    }(),
+];

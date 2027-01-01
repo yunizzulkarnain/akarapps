@@ -8,6 +8,7 @@ import '../logic/amount_mask.dart';
 import '../logic/merchants.dart';
 import '../logic/money.dart';
 import '../logic/stats.dart';
+import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor, incomeColor;
 import 'entry_edit_screen.dart';
@@ -374,8 +375,8 @@ class _StatsScreenState extends State<StatsScreen> {
         MaterialPageRoute(
           builder: (_) => CategoryStatsScreen(
             categoryId: s.key,
-            range: range,
-            title: '${c?.name ?? '?'} · ${_label(range)}',
+            period: _period,
+            anchor: _anchor,
           ),
         ),
       ),
@@ -440,50 +441,173 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 }
 
-/// One category inside a period: subcategory totals, then its entries.
-class CategoryStatsScreen extends StatelessWidget {
+/// One category, one period at a time (arrows to move): the total against
+/// the period before, the last 6 periods as bars, subcategory totals with
+/// their change, then the entries.
+class CategoryStatsScreen extends StatefulWidget {
   final String categoryId;
-  final (DateTime, DateTime) range;
-  final String title;
+  final StatsPeriod period;
+  final DateTime anchor;
   const CategoryStatsScreen({
     super.key,
     required this.categoryId,
-    required this.range,
-    required this.title,
+    required this.period,
+    required this.anchor,
   });
 
   @override
+  State<CategoryStatsScreen> createState() => _CategoryStatsScreenState();
+}
+
+class _CategoryStatsScreenState extends State<CategoryStatsScreen> {
+  late DateTime _anchor = widget.anchor;
+
+  String _label((DateTime, DateTime) r) {
+    final s = r.$1;
+    return switch (widget.period) {
+      StatsPeriod.week => () {
+        final e = r.$2.subtract(const Duration(days: 1));
+        return '${s.day}.${s.month} – ${e.day}.${e.month}.${e.year}';
+      }(),
+      StatsPeriod.month => monthLabel(s),
+      StatsPeriod.year => '${s.year}',
+    };
+  }
+
+  String _short((DateTime, DateTime) r) => switch (widget.period) {
+    StatsPeriod.week => '${r.$1.day}.${r.$1.month}',
+    StatsPeriod.month => monthLabel(r.$1).split(' ').first,
+    StatsPeriod.year => '${r.$1.year}',
+  };
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: FutureBuilder(
-        future: CashBook.open(),
-        builder: (context, snap) {
-          final book = snap.data;
-          if (book == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return ListenableBuilder(
-            listenable: Listenable.merge([book.changes, AmountMask.hidden]),
-            builder: (context, _) => _body(context, book),
-          );
-        },
-      ),
+    return FutureBuilder(
+      future: CashBook.open(),
+      builder: (context, snap) {
+        final book = snap.data;
+        final name = book?.categoryById(widget.categoryId)?.name ?? '';
+        final range = periodRange(widget.period, _anchor);
+        return Scaffold(
+          appBar: AppBar(title: Text('$name · ${_label(range)}')),
+          body: book == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListenableBuilder(
+                  listenable: Listenable.merge([
+                    book.changes,
+                    AmountMask.hidden,
+                  ]),
+                  builder: (context, _) => _body(context, book),
+                ),
+        );
+      },
+    );
+  }
+
+  /// "+RM 21.05 vs Dec" / "same as Dec" / "new".
+  String _change(int now, int before, String prev) {
+    if (before == 0 && now == 0) return '';
+    if (before == 0) return tr('new vs $prev', 'baru berbanding $prev');
+    final d = now - before;
+    if (d == 0) return tr('same as $prev', 'sama seperti $prev');
+    final sign = d > 0 ? '+' : '−';
+    return tr(
+      '$sign${showRm(d.abs())} vs $prev',
+      '$sign${showRm(d.abs())} berbanding $prev',
     );
   }
 
   Widget _body(BuildContext context, CashBook book) {
-    final entries =
-        inRange(
-            book.entries,
-            range,
-          ).where((e) => e.categoryId == categoryId).toList()
-          ..sort((a, b) => b.time.compareTo(a.time));
-    final subs = bySub(entries, categoryId);
+    final p = widget.period;
+    final range = periodRange(p, _anchor);
+    final prevRange = periodRange(p, shiftPeriod(p, _anchor, -1));
+    final prev = _short(prevRange);
+    bool mine(CashEntry e) => e.categoryId == widget.categoryId;
+    final entries = inRange(book.entries, range).where(mine).toList()
+      ..sort((a, b) => b.time.compareTo(a.time));
+    final before = inRange(book.entries, prevRange).where(mine).toList();
+    final subs = bySub(entries, widget.categoryId);
+    final prevSubs = {
+      for (final s in bySub(before, widget.categoryId)) s.key: s.sen,
+    };
+    // Subcategories only in the period before still show (now RM 0).
+    final gone = [
+      for (final k in prevSubs.keys)
+        if (!subs.any((s) => s.key == k)) Slice(k, 0),
+    ];
     final whole = subs.fold(0, (s, x) => s + x.sen);
+    final wholeBefore = prevSubs.values.fold(0, (s, x) => s + x);
+    final history = categoryHistory(
+      book.entries,
+      widget.categoryId,
+      p,
+      _anchor,
+    );
     final theme = Theme.of(context);
+    final changeStyle = theme.textTheme.bodySmall;
     return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: tr('Previous', 'Sebelum'),
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () =>
+                  setState(() => _anchor = shiftPeriod(p, _anchor, -1)),
+            ),
+            Text(_label(range), style: theme.textTheme.titleLarge),
+            IconButton(
+              tooltip: tr('Next', 'Seterusnya'),
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () =>
+                  setState(() => _anchor = shiftPeriod(p, _anchor, 1)),
+            ),
+          ],
+        ),
+        ListTile(
+          title: Text(tr('Total', 'Jumlah')),
+          subtitle: Text(_change(whole, wholeBefore, prev)),
+          trailing: Text(showRm(whole), style: theme.textTheme.titleMedium),
+        ),
+        // The last 6 periods of this category; the shown one is the last bar.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: SizedBox(
+            height: 110,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: BarsPainter([
+                for (final h in history) (0, h.$2),
+              ], gridColor: theme.dividerColor),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Row(
+            children: [
+              for (final h in history)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => setState(() => _anchor = h.$1.$1),
+                    child: Column(
+                      children: [
+                        Text(_short(h.$1), style: theme.textTheme.bodySmall),
+                        Text(
+                          AmountMask.hidden.value
+                              ? '•••'
+                              : (h.$2 / 100).toStringAsFixed(0),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
         if (subs.length > 1)
           SizedBox(
             height: 180,
@@ -492,17 +616,32 @@ class CategoryStatsScreen extends StatelessWidget {
               child: Center(child: Text(showRm(whole))),
             ),
           ),
-        for (var i = 0; i < subs.length; i++)
-          ListTile(
-            leading: CircleAvatar(radius: 8, backgroundColor: sliceColor(i)),
-            title: Text(
-              subs[i].key.isEmpty
-                  ? tr('(no subcategory)', '(tiada subkategori)')
-                  : subs[i].key,
-            ),
-            subtitle: Text('${percent(subs[i].sen, whole)}%'),
-            trailing: Text(showRm(subs[i].sen)),
-          ),
+        for (var i = 0; i < subs.length + gone.length; i++)
+          () {
+            final s = i < subs.length ? subs[i] : gone[i - subs.length];
+            final change = _change(s.sen, prevSubs[s.key] ?? 0, prev);
+            return ListTile(
+              leading: CircleAvatar(
+                radius: 8,
+                backgroundColor: i < subs.length
+                    ? sliceColor(i)
+                    : theme.disabledColor,
+              ),
+              title: Text(
+                s.key.isEmpty
+                    ? tr('(no subcategory)', '(tiada subkategori)')
+                    : s.key,
+              ),
+              subtitle: Text(
+                [
+                  if (whole > 0) '${percent(s.sen, whole)}%',
+                  if (change.isNotEmpty) change,
+                ].join(' · '),
+                style: changeStyle,
+              ),
+              trailing: Text(showRm(s.sen)),
+            );
+          }(),
         const Divider(),
         for (final e in entries)
           ListTile(
@@ -528,7 +667,10 @@ class CategoryStatsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(32),
             child: Center(
               child: Text(
-                tr('Nothing here yet', 'Tiada data'),
+                tr(
+                  'Nothing here in this period',
+                  'Tiada data dalam tempoh ini',
+                ),
                 style: theme.textTheme.bodyMedium,
               ),
             ),
