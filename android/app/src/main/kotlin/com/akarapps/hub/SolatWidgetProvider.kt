@@ -38,6 +38,16 @@ class SolatWidgetProvider : AkarWidgetProvider() {
     private val timeIds = listOf(R.id.time_0, R.id.time_1, R.id.time_2, R.id.time_3, R.id.time_4)
     private val cellIds = listOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
 
+    /** Purple pill with white text for the highlighted prayer; plain for the rest. */
+    private fun paintCell(context: Context, views: RemoteViews, i: Int, on: Boolean) {
+        val bg = if (on) R.drawable.widget_cell_highlight else 0
+        views.setInt(cellIds[i], "setBackgroundResource", bg)
+        val name = if (on) R.color.widget_on_highlight else R.color.widget_text_dim
+        val time = if (on) R.color.widget_on_highlight else R.color.widget_text
+        views.setTextColor(nameIds[i], context.getColor(name))
+        views.setTextColor(timeIds[i], context.getColor(time))
+    }
+
     override fun buildViews(
         context: Context,
         manager: AppWidgetManager,
@@ -61,7 +71,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
             val json = JSONObject(data.getString("solat_json", null) ?: return noData(views, compact))
             val days = json.getJSONArray("days")
             val now = System.currentTimeMillis()
-            val ok = if (compact) fillCompact(views, json, days, now) else fillLarge(views, json, days, now)
+            val ok = if (compact) fillCompact(context, views, json, days, now) else fillLarge(context, views, json, days, now)
             if (!ok) return noData(views, compact) // saved data out of date: app must refresh
         } catch (e: Exception) {
             return noData(views, compact) // bad JSON: show the fallback text, never crash
@@ -75,7 +85,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
      *  - Zohor until Asar, Asar until Maghrib, Maghrib until Isyak.
      *  - Isyak until the next Subuh, so also after midnight.
      */
-    private fun fillCompact(views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
+    private fun fillCompact(context: Context, views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
         setNames(views, json)
         val todayText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
         var found: JSONObject? = null
@@ -97,8 +107,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
         }
         for (i in keys.indices) {
             views.setTextViewText(timeIds[i], today.getString(keys[i]))
-            val bg = if (i == current) R.drawable.widget_cell_highlight else 0
-            views.setInt(cellIds[i], "setBackgroundResource", bg)
+            paintCell(context, views, i, i == current)
         }
         views.setTextViewText(R.id.header, json.optString("place", json.getString("zone")) + " · " + today.optString("dateText", todayText))
         views.setViewVisibility(R.id.message, View.GONE)
@@ -111,7 +120,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
      * 2+ rows: zone + Hijri date, the NEXT prayer with a countdown, and the five
      * times with the next one highlighted. After Isyak it shows tomorrow.
      */
-    private fun fillLarge(views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
+    private fun fillLarge(context: Context, views: RemoteViews, json: JSONObject, days: JSONArray, now: Long): Boolean {
         setNames(views, json)
         var day: JSONObject? = null // the day the next prayer is on
         var nextIndex = -1 // 0 = Subuh ... 4 = Isyak
@@ -132,8 +141,7 @@ class SolatWidgetProvider : AkarWidgetProvider() {
 
         for (i in keys.indices) {
             views.setTextViewText(timeIds[i], day.getString(keys[i]))
-            val bg = if (i == nextIndex) R.drawable.widget_cell_highlight else 0
-            views.setInt(cellIds[i], "setBackgroundResource", bg)
+            paintCell(context, views, i, i == nextIndex)
         }
         views.setViewVisibility(R.id.times_row, View.VISIBLE)
         views.setTextViewText(R.id.header, json.optString("place", json.getString("zone")) + " · " + day.optString("hijriText", ""))

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Background of the next prayer's cell. -->
+<!-- Purple pill behind the highlighted prayer (like the app's selected tab). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/widget_highlight" />
-    <corners android:radius="10dp" />
+    <corners android:radius="18dp" />
 </shape>

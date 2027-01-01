@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget colours: the Slate look (same as the app). Same in light and dark mode. -->
 <resources>
-    <color name="widget_bg">#F21E1F20</color>
-    <color name="widget_text">#E8EAED</color>
-    <color name="widget_text_dim">#9AA0A6</color>
-    <color name="widget_accent">#4DB6AC</color>
-    <color name="widget_highlight">#404DB6AC</color>
+    <color name="widget_bg">#F22B303B</color>
+    <color name="widget_text">#F2F3F5</color>
+    <color name="widget_text_dim">#A9AFBB</color>
+    <color name="widget_accent">#A99CF0</color>
+    <color name="widget_highlight">#6C5CE0</color>
+    <color name="widget_on_highlight">#FFFFFF</color>
+    <color name="widget_border">#3A4050</color>
 </resources>
