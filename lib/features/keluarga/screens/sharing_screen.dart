@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../cloud/keluarga_cloud.dart';
 
 /// Who can open and edit this tree. The owner invites family by their
@@ -108,8 +109,41 @@ class _SharingScreenState extends State<SharingScreen> {
     }
   }
 
+  Widget _memberTile(
+    ({String email, String role}) m,
+    bool owner,
+    ThemeData theme,
+  ) {
+    final isOwner = m.role == 'owner';
+    final you = m.email == cloud.email;
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+        foregroundColor: theme.colorScheme.primary,
+        child: Text(m.email[0].toUpperCase()),
+      ),
+      title: Text(m.email, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        [
+          isOwner ? tr('Owner', 'Pemilik') : tr('Can edit', 'Boleh ubah'),
+          if (you) tr('you', 'anda'),
+        ].join(' · '),
+      ),
+      trailing: !isOwner && (owner || you)
+          ? IconButton(
+              tooltip: you ? tr('Leave', 'Keluar') : tr('Remove', 'Buang'),
+              icon: Icon(you ? Icons.logout : Icons.close),
+              onPressed: () => _remove(m.email),
+            )
+          : isOwner
+          ? Icon(Icons.star, color: theme.colorScheme.tertiary)
+          : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final owner = cloud.store.isOwner;
     final members = _members;
     return Scaffold(
@@ -121,19 +155,38 @@ class _SharingScreenState extends State<SharingScreen> {
               onPressed: _invite,
             )
           : null,
+      // Slate look, like AkarCash: a note card, then the members grouped
+      // in one sunk card.
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              tr(
-                'Everyone here can see and edit "${cloud.store.treeName}". '
-                    'To join, they open AkarKeluarga (app or akarapps.pages.dev/akar-keluarga) '
-                    'and sign in with the Gmail address you invited.',
-                'Semua di sini boleh lihat dan ubah "${cloud.store.treeName}". '
-                    'Untuk sertai, mereka buka AkarKeluarga (aplikasi atau akarapps.pages.dev/akar-keluarga) '
-                    'dan log masuk dengan Gmail yang dijemput.',
+          SunkCard(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.group_add_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'Everyone here can see and edit "${cloud.store.treeName}". '
+                            'To join, they open AkarKeluarga (app or akarapps.pages.dev/akar-keluarga) '
+                            'and sign in with the Gmail address you invited.',
+                        'Semua di sini boleh lihat dan ubah "${cloud.store.treeName}". '
+                            'Untuk sertai, mereka buka AkarKeluarga (aplikasi atau akarapps.pages.dev/akar-keluarga) '
+                            'dan log masuk dengan Gmail yang dijemput.',
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -143,28 +196,28 @@ class _SharingScreenState extends State<SharingScreen> {
               title: Text(_error!),
             ),
           if (members == null && _error == null)
-            const Center(child: CircularProgressIndicator()),
-          for (final m in members ?? const <({String email, String role})>[])
-            ListTile(
-              leading: Icon(
-                m.role == 'owner' ? Icons.star_outline : Icons.person_outline,
-              ),
-              title: Text(m.email),
-              subtitle: Text(
-                m.role == 'owner'
-                    ? tr('Owner', 'Pemilik')
-                    : tr('Can edit', 'Boleh ubah'),
-              ),
-              trailing: m.role != 'owner' && (owner || m.email == cloud.email)
-                  ? IconButton(
-                      tooltip: m.email == cloud.email
-                          ? tr('Leave', 'Keluar')
-                          : tr('Remove', 'Buang'),
-                      icon: const Icon(Icons.close),
-                      onPressed: () => _remove(m.email),
-                    )
-                  : null,
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
             ),
+          if (members != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
+              child: Text(
+                tr('${members.length} members', '${members.length} ahli'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            SunkCard(
+              child: Column(
+                children: [
+                  for (final m in members) _memberTile(m, owner, theme),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
