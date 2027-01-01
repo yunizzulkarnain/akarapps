@@ -32,11 +32,7 @@ class StatsView extends StatelessWidget {
       length: tabs.length,
       child: Column(
         children: [
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [for (final t in tabs) Tab(text: t.$1)],
-          ),
+          _tabBar(context, [for (final t in tabs) t.$1]),
           Expanded(
             child: TabBarView(
               children: [
@@ -49,6 +45,45 @@ class StatsView extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The section tabs. Slate: pills in a sunk track, like AkarCash.
+  /// Wood: a normal underlined tab bar.
+  Widget _tabBar(BuildContext context, List<String> names) {
+    final look = AppLook.of(context);
+    final theme = Theme.of(context);
+    final bar = TabBar(
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      dividerColor: look.pillTabs ? Colors.transparent : null,
+      indicatorSize: look.pillTabs ? TabBarIndicatorSize.tab : null,
+      indicator: look.pillTabs
+          ? BoxDecoration(
+              color: look.pillFill,
+              borderRadius: BorderRadius.circular(999),
+            )
+          : null,
+      labelColor: look.pillTabs ? look.pillText : null,
+      unselectedLabelColor: look.pillTabs ? theme.colorScheme.onSurface : null,
+      splashBorderRadius: BorderRadius.circular(999),
+      tabs: [
+        for (final n in names) Tab(height: look.pillTabs ? 38 : null, text: n),
+      ],
+    );
+    if (!look.pillTabs) return bar;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: look.sunkEdge),
+      ),
+      child: CustomPaint(
+        foregroundPainter: const InsetShadowPainter(radius: 999),
+        child: bar,
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/look.dart';
+
 import '../../../app/lang.dart';
 import '../logic/relations.dart';
 import '../logic/upcoming.dart';
@@ -56,7 +58,6 @@ class _MembersViewState extends State<MembersView> {
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: tr('Search name', 'Cari nama'),
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: (v) => setState(() => _query = v.trim()),
@@ -64,25 +65,33 @@ class _MembersViewState extends State<MembersView> {
         ),
         if (coming.isNotEmpty) ...[
           _header(context, tr('Coming up', 'Akan datang')),
-          for (final u in coming) _upcomingTile(context, u, now),
-          const Divider(),
+          _group([for (final u in coming) _upcomingTile(context, u, now)]),
         ],
         _header(
           context,
           tr('${people.length} people', '${people.length} orang'),
         ),
-        for (final p in people)
-          ListTile(
-            leading: PersonAvatar(p),
-            title: Text(p.name),
-            subtitle: Text(relationOf(p, links)),
-            trailing: Text(p.lifeSpan, style: theme.textTheme.bodySmall),
-            onTap: () =>
-                showPerson(context, p, onShowInTree: widget.onShowInTree),
-          ),
+        _group([
+          for (final p in people)
+            ListTile(
+              leading: PersonAvatar(p),
+              title: Text(p.name),
+              subtitle: Text(relationOf(p, links)),
+              trailing: Text(p.lifeSpan, style: theme.textTheme.bodySmall),
+              onTap: () =>
+                  showPerson(context, p, onShowInTree: widget.onShowInTree),
+            ),
+        ]),
+        const SizedBox(height: 72), // room for the Add button
       ],
     );
   }
+
+  /// Rows grouped in one card (sunk into the page in the Slate look).
+  Widget _group(List<Widget> rows) => SunkCard(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: Column(children: rows),
+  );
 
   Widget _header(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/look.dart';
+
 import '../../../app/lang.dart';
 import '../models/family_tree.dart';
 import '../services/keluarga_store.dart';
@@ -213,41 +215,59 @@ class TreeViewState extends State<TreeView> {
     final theme = Theme.of(context);
     final c = sexColor(p.sex);
     final sub = [if (p.lifeSpan.isNotEmpty) p.lifeSpan, ?detail].join('  ');
+    // Slate: the card is set into the page (sunk, inner shadow), with a
+    // thin gender-coloured edge. Wood: a normal card.
+    final look = AppLook.of(context);
+    const radius = 14.0;
     return SizedBox(
       width: _cardWidth,
-      child: Card(
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c, width: isFocus ? 2.5 : 1.2),
+      child: Container(
+        decoration: BoxDecoration(
+          color: look.sunken
+              ? look.sunkFill
+              : theme.colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+            color: isFocus ? c : c.withValues(alpha: 0.55),
+            width: isFocus ? 2 : 1,
+          ),
         ),
+        foregroundDecoration: null,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showPerson(context, p, onShowInTree: _focus),
-          onDoubleTap: () => _focus(p),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                PersonAvatar(p, radius: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge,
+        child: CustomPaint(
+          foregroundPainter: look.sunken
+              ? const InsetShadowPainter(radius: radius)
+              : null,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () => showPerson(context, p, onShowInTree: _focus),
+              onDoubleTap: () => _focus(p),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    PersonAvatar(p, radius: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge,
+                          ),
+                          if (sub.isNotEmpty)
+                            Text(sub, style: theme.textTheme.bodySmall),
+                        ],
                       ),
-                      if (sub.isNotEmpty)
-                        Text(sub, style: theme.textTheme.bodySmall),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

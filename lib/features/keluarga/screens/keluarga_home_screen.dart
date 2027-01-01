@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/look.dart';
+
 import '../../../app/lang.dart';
 import '../../../app/language_picker.dart';
 import '../../cash/cloud/google_button.dart';
@@ -300,7 +302,8 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
           ),
           const SizedBox(height: 8),
           for (final t in cloud.trees)
-            Card(
+            SunkCard(
+              margin: const EdgeInsets.symmetric(vertical: 4),
               child: ListTile(
                 leading: const Icon(Icons.account_tree),
                 title: Text(t.name),

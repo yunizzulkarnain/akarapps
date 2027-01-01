@@ -5,8 +5,9 @@ import '../logic/relations.dart';
 import '../models/family_tree.dart';
 import '../services/keluarga_store.dart';
 
-const maleColor = Color(0xFF3BA9C4);
-const femaleColor = Color(0xFFE2716F);
+// Blue and coral, from the Slate (XNTR) palette.
+const maleColor = Color(0xFF6FA8EE);
+const femaleColor = Color(0xFFEF8F72);
 
 Color sexColor(Sex s) => switch (s) {
   Sex.male => maleColor,
