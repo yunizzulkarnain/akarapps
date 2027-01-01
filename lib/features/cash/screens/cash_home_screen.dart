@@ -18,7 +18,6 @@ import 'categories_screen.dart';
 import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
 import 'bills_screen.dart';
-import 'search_screen.dart';
 import 'stats_screen.dart';
 
 const incomeColor = Color(0xFF4A90E2); // blue, like most money apps
@@ -114,14 +113,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
                 onPressed: () => _go(const InboxScreen()),
               ),
             ),
+          // Insights: charts, search and Ask AI in one place.
           IconButton(
-            tooltip: tr('Search', 'Cari'),
-            icon: const Icon(Icons.search),
-            onPressed: () => _go(const SearchScreen()),
-          ),
-          IconButton(
-            tooltip: tr('Stats', 'Statistik'),
-            icon: const Icon(Icons.pie_chart_outline),
+            tooltip: tr('Insights', 'Wawasan'),
+            icon: const Icon(Icons.insights),
             onPressed: () => _go(const StatsScreen()),
           ),
           PopupMenuButton<String>(

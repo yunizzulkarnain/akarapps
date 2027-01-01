@@ -96,4 +96,34 @@ void main() {
     expect(h.last.$1.$1, DateTime(2027, 1));
     expect(h.map((x) => x.$2), [0, 0, 0, 0, 128170, 130275]);
   });
+
+  test('AI summary of a month: totals, categories vs before, 6 months', () {
+    CashEntry e(int sen, DateTime t, String cat, {bool income = false}) =>
+        CashEntry(
+          type: income ? EntryType.income : EntryType.expense,
+          amountSen: sen,
+          accountId: 'a',
+          categoryId: cat,
+          time: t,
+        );
+    final all = [
+      e(500000, DateTime(2027, 1, 1), 'gaji', income: true),
+      e(112155, DateTime(2027, 1, 1), 'bil'),
+      e(20000, DateTime(2027, 1, 2), 'makan'),
+      e(112155, DateTime(2026, 12, 3), 'bil'),
+    ];
+    final text = statsSummaryForAi(
+      all: all,
+      period: StatsPeriod.month,
+      anchor: DateTime(2027, 1, 15),
+      label: 'Jan 2027',
+      categoryName: (id) => id.toUpperCase(),
+    );
+    expect(text, contains('Looking at: month Jan 2027'));
+    expect(text, contains('Income RM 5000.00 (period before RM 0.00)'));
+    expect(text, contains('Expense RM 1321.55 (period before RM 1121.55)'));
+    expect(text, contains('- BIL: RM 1121.55, period before RM 1121.55'));
+    expect(text, contains('- MAKAN: RM 200.00, period before RM 0.00'));
+    expect(text, contains('- 2027-01: RM 5000.00 / RM 1321.55'));
+  });
 }

@@ -101,3 +101,54 @@ List<((DateTime, DateTime), int)> categoryHistory(
       return (r, sen);
     }(),
 ];
+
+/// The Insights screen in plain text for the AI chat: the period's totals,
+/// each category against the period before, and the last 6 months.
+/// Numbers and category names only (no notes, no account numbers).
+String statsSummaryForAi({
+  required Iterable<CashEntry> all,
+  required StatsPeriod period,
+  required DateTime anchor,
+  required String label,
+  required String Function(String id) categoryName,
+}) {
+  String rm(int sen) => (sen / 100).toStringAsFixed(2);
+  final list = all.toList();
+  final range = periodRange(period, anchor);
+  final prevRange = periodRange(period, shiftPeriod(period, anchor, -1));
+  final now = inRange(list, range).toList();
+  final before = inRange(list, prevRange).toList();
+  final t = totalsOf(now);
+  final b = totalsOf(before);
+  final out = StringBuffer()
+    ..writeln('Looking at: ${period.name} $label')
+    ..writeln(
+      'Income RM ${rm(t.incomeSen)} (period before RM ${rm(b.incomeSen)})',
+    )
+    ..writeln(
+      'Expense RM ${rm(t.expenseSen)} (period before RM ${rm(b.expenseSen)})',
+    )
+    ..writeln('Net RM ${rm(t.incomeSen - t.expenseSen)}');
+  for (final income in [false, true]) {
+    final slices = byCategory(now, income: income);
+    final prev = {
+      for (final s in byCategory(before, income: income)) s.key: s.sen,
+    };
+    if (slices.isEmpty) continue;
+    out.writeln(income ? 'Income by category:' : 'Expense by category:');
+    for (final s in slices.take(12)) {
+      out.writeln(
+        '- ${categoryName(s.key)}: RM ${rm(s.sen)}, period before '
+        'RM ${rm(prev[s.key] ?? 0)}',
+      );
+    }
+  }
+  out.writeln('Last 6 months (income / expense):');
+  for (final m in monthlyTrend(list, range.$1)) {
+    out.writeln(
+      '- ${m.$1.year}-${m.$1.month.toString().padLeft(2, '0')}: '
+      'RM ${rm(m.$2.incomeSen)} / RM ${rm(m.$2.expenseSen)}',
+    );
+  }
+  return out.toString();
+}

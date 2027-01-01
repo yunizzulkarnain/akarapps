@@ -6,6 +6,7 @@ import '../../../app/lang.dart';
 import '../logic/cash_summary.dart';
 import '../logic/amount_mask.dart';
 import '../logic/merchants.dart';
+import '../logic/pattern.dart';
 import '../logic/money.dart';
 import '../logic/stats.dart';
 import '../models/cash_models.dart';
@@ -13,6 +14,7 @@ import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor, incomeColor;
 import 'entry_edit_screen.dart';
 import 'pattern_screen.dart';
+import 'ai_chat_screen.dart';
 
 /// Chart colours, one per slice (repeats after 10).
 const chartColors = [
@@ -30,8 +32,10 @@ const chartColors = [
 
 Color sliceColor(int i) => chartColors[i % chartColors.length];
 
-/// Stats: totals per category for a week, month or year (donut + list),
-/// and the last 6 months of income vs expense.
+/// Insights: totals per category for a week, month or year (donut + list),
+/// the last 6 months of income vs expense, and places. Typing in the search
+/// bar narrows everything to matching entries (and lists them). Ask AI talks
+/// over what is on screen.
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
 
@@ -45,6 +49,49 @@ class _StatsScreenState extends State<StatsScreen> {
   DateTime _anchor = DateTime.now();
   bool _income = false;
   DateTime _mMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  final _q = TextEditingController();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  bool get _searching => _q.text.trim().length >= 2;
+
+  /// Everything, or only the entries matching the search.
+  List<CashEntry> _source(CashBook book) => _searching
+      ? searchEntries(
+          book.entries,
+          _q.text,
+          categoryName: (id) => book.categoryById(id)?.name ?? '',
+          accountName: (id) => book.accountById(id)?.name ?? '',
+        )
+      : book.entries;
+
+  /// What the AI gets: the search results as one pattern, or this period.
+  void _askAi(CashBook book) {
+    final now = DateTime.now();
+    final range = periodRange(_period, _anchor);
+    final title = _searching
+        ? '"${_q.text.trim()}"'
+        : '${tr('Insights', 'Wawasan')} · ${_label(range)}';
+    final context = _searching
+        ? Pattern(_source(book)).summaryForAi(title, now)
+        : statsSummaryForAi(
+            all: book.entries,
+            period: _period,
+            anchor: _anchor,
+            label: _label(range),
+            categoryName: (id) => book.categoryById(id)?.name ?? '?',
+          );
+    Navigator.push(
+      this.context,
+      MaterialPageRoute(
+        builder: (_) => AiChatScreen(title: title, context: context),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -78,12 +125,44 @@ class _StatsScreenState extends State<StatsScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('Stats', 'Statistik')),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: tr('Charts', 'Carta')),
-              Tab(text: tr('Merchants', 'Kedai')),
-            ],
+          title: Text(tr('Insights', 'Wawasan')),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(104),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TextField(
+                    controller: _q,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _q.text.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(_q.clear),
+                            ),
+                      hintText: tr(
+                        'Search note, category, account, amount',
+                        'Cari nota, kategori, akaun, jumlah',
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                    ),
+                  ),
+                ),
+                TabBar(
+                  tabs: [
+                    Tab(text: tr('Charts', 'Carta')),
+                    Tab(text: tr('Merchants', 'Kedai')),
+                  ],
+                ),
+              ],
+            ),
           ),
           actions: [
             // A rounded pill that opens a menu (the dropdown looked boxy).
@@ -119,6 +198,34 @@ class _StatsScreenState extends State<StatsScreen> {
             const SizedBox(width: 12),
           ],
         ),
+        // Same place as on the home screen: eye small, main action big.
+        floatingActionButton: book == null
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ValueListenableBuilder(
+                    valueListenable: AmountMask.hidden,
+                    builder: (context, hidden, _) => FloatingActionButton.small(
+                      heroTag: 'eye',
+                      tooltip: hidden
+                          ? tr('Show amounts', 'Tunjuk jumlah')
+                          : tr('Hide amounts', 'Sorok jumlah'),
+                      onPressed: AmountMask.toggle,
+                      child: Icon(
+                        hidden ? Icons.visibility_off : Icons.visibility,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FloatingActionButton.extended(
+                    heroTag: 'ai',
+                    icon: const Icon(Icons.auto_awesome),
+                    label: Text(tr('Ask AI', 'Tanya AI')),
+                    onPressed: () => _askAi(book),
+                  ),
+                ],
+              ),
         body: book == null
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
@@ -147,7 +254,7 @@ class _StatsScreenState extends State<StatsScreen> {
   /// Where the money goes, by place (from notes), over 3 months.
   Widget _merchants(CashBook book) {
     final theme = Theme.of(context);
-    final list = merchantStats(book.entries, _mMonth);
+    final list = merchantStats(_source(book), _mMonth);
     final first = DateTime(_mMonth.year, _mMonth.month - 2);
     final often = list.where((m) => m.smallButOften).toList();
     final top = list.take(30).toList();
@@ -210,7 +317,7 @@ class _StatsScreenState extends State<StatsScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 96),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -280,15 +387,17 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Widget _body(CashBook book) {
     final range = periodRange(_period, _anchor);
-    final entries = inRange(book.entries, range).toList();
+    final source = _source(book);
+    final entries = inRange(source, range).toList();
     final totals = totalsOf(entries);
     final slices = byCategory(entries, income: _income);
     final whole = _income ? totals.incomeSen : totals.expenseSen;
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 96),
       children: [
+        if (_searching) _searchHeader(source),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -355,8 +464,86 @@ class _StatsScreenState extends State<StatsScreen> {
             style: theme.textTheme.titleMedium,
           ),
         ),
-        _trend(book, range.$1),
+        _trend(source, range.$1),
+        if (_searching) ...[
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              tr(
+                '${entries.length} in ${_label(range)}',
+                '${entries.length} dalam ${_label(range)}',
+              ),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          for (final e in (entries..sort((a, b) => b.time.compareTo(a.time))))
+            _entryTile(book, e),
+        ],
       ],
+    );
+  }
+
+  /// Search results in all months: count, totals and See pattern.
+  Widget _searchHeader(List<CashEntry> list) {
+    final totals = totalsOf(list);
+    return ListTile(
+      title: Text(
+        tr(
+          '${list.length} found in all months',
+          '${list.length} dijumpai dalam semua bulan',
+        ),
+      ),
+      subtitle: Text(
+        '${tr('Out', 'Keluar')} ${showRm(totals.expenseSen)}  ·  '
+        '${tr('In', 'Masuk')} ${showRm(totals.incomeSen)}',
+      ),
+      trailing: list.length < 2
+          ? null
+          : FilledButton.tonalIcon(
+              icon: const Icon(Icons.insights),
+              label: Text(tr('See pattern', 'Lihat corak')),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PatternScreen(
+                    title: '"${_q.text.trim()}"',
+                    entries: [...list],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _entryTile(CashBook book, CashEntry e) {
+    final c = book.categoryById(e.categoryId);
+    final title = e.isTransfer
+        ? '🔁 ${tr('Transfer', 'Pindah')}'
+        : '${c?.emoji ?? '💸'} ${c?.name ?? '?'}${e.sub.isEmpty ? '' : ' · ${e.sub}'}';
+    final t = e.time;
+    return ListTile(
+      dense: true,
+      title: Text(title),
+      subtitle: Text(
+        '${t.day}/${t.month}/${t.year} · ${book.accountById(e.accountId)?.name ?? '?'}'
+        '${e.note.isEmpty ? '' : '\n${e.note}'}',
+      ),
+      isThreeLine: e.note.isNotEmpty,
+      trailing: Text(
+        showRm(e.amountSen),
+        style: TextStyle(
+          color: e.isIncome
+              ? incomeColor
+              : e.isExpense
+              ? expenseColor
+              : null,
+        ),
+      ),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => EntryEditScreen(entry: e)),
+      ),
     );
   }
 
@@ -400,8 +587,8 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  Widget _trend(CashBook book, DateTime periodStart) {
-    final months = monthlyTrend(book.entries, periodStart);
+  Widget _trend(List<CashEntry> source, DateTime periodStart) {
+    final months = monthlyTrend(source, periodStart);
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
