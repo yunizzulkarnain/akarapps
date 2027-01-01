@@ -343,7 +343,7 @@ class _PersonFormState extends State<_PersonForm> {
       ..sort((a, b) => a.name.compareTo(b.name));
     final photo = _data['photo'] as String?;
 
-    Widget parentPicker(String key, String label, Sex notSex) {
+    Widget parentPicker(String key, Sex notSex) {
       final options = others.where((p) => p.sex != notSex).toList();
       final value = options.any((p) => p.id == _data[key])
           ? _data[key] as String
@@ -351,7 +351,6 @@ class _PersonFormState extends State<_PersonForm> {
       return DropdownButtonFormField<String?>(
         initialValue: value,
         isExpanded: true,
-        decoration: InputDecoration(labelText: label),
         items: [
           DropdownMenuItem(value: null, child: Text(tr('Not set', 'Tiada'))),
           for (final p in options)
@@ -361,176 +360,196 @@ class _PersonFormState extends State<_PersonForm> {
       );
     }
 
+    Widget text(TextEditingController c, {String? hint, int maxLines = 1}) =>
+        TextFormField(
+          controller: c,
+          maxLines: maxLines,
+          minLines: 1,
+          textCapitalization: maxLines > 1
+              ? TextCapitalization.sentences
+              : TextCapitalization.words,
+          decoration: InputDecoration(hintText: hint),
+        );
+
+    // Laid out like AkarCash's entry form: a label on the left, the field
+    // on the right, a thin line between rows.
     return Form(
       key: _form,
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-              if (!_isNew)
-                IconButton(
-                  tooltip: tr('Remove', 'Buang'),
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: _delete,
-                ),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+            child: Row(
+              children: [
+                Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+                if (!_isNew)
+                  IconButton(
+                    tooltip: tr('Remove', 'Buang'),
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _delete,
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _photoButton(photo),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _name,
-                      autofocus: _isNew,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: tr('Full name *', 'Nama penuh *'),
-                      ),
-                      validator: (v) => (v ?? '').trim().isEmpty
-                          ? tr('Name needed', 'Nama diperlukan')
-                          : null,
-                      onFieldSubmitted: (_) => _save(),
-                    ),
-                    const SizedBox(height: 12),
-                    PillTabs<String>(
-                      segments: [
-                        ButtonSegment(
-                          value: 'm',
-                          label: Text(tr('Male', 'Lelaki')),
-                        ),
-                        ButtonSegment(
-                          value: 'f',
-                          label: Text(tr('Female', 'Perempuan')),
-                        ),
-                      ],
-                      emptySelectionAllowed: true,
-                      showSelectedIcon: false,
-                      selected: {?_data['sex'] as String?},
-                      onSelectionChanged: _sexLocked
-                          ? null
-                          : (s) => setState(() => _data['sex'] = s.firstOrNull),
-                    ),
-                  ],
-                ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Center(child: _photoButton(photo)),
+          ),
+          FormRow(
+            label: tr('Name *', 'Nama *'),
+            child: TextFormField(
+              controller: _name,
+              autofocus: _isNew,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                hintText: tr('Full name', 'Nama penuh'),
               ),
-            ],
+              validator: (v) => (v ?? '').trim().isEmpty
+                  ? tr('Name needed', 'Nama diperlukan')
+                  : null,
+              onFieldSubmitted: (_) => _save(),
+            ),
           ),
-          const SizedBox(height: 8),
-          DateField(
-            controller: _birth,
-            label: tr('Date of birth', 'Tarikh lahir'),
-            validator: _checkDate,
+          FormRow(
+            label: tr('Gender', 'Jantina'),
+            child: PillTabs<String>(
+              segments: [
+                ButtonSegment(value: 'm', label: Text(tr('Male', 'Lelaki'))),
+                ButtonSegment(
+                  value: 'f',
+                  label: Text(tr('Female', 'Perempuan')),
+                ),
+              ],
+              emptySelectionAllowed: true,
+              showSelectedIcon: false,
+              selected: {?_data['sex'] as String?},
+              onSelectionChanged: _sexLocked
+                  ? null
+                  : (s) => setState(() => _data['sex'] = s.firstOrNull),
+            ),
+          ),
+          FormRow(
+            label: tr('Born', 'Lahir'),
+            child: DateField(controller: _birth, validator: _checkDate),
           ),
           if (!_more)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.expand_more),
-                label: Text(
-                  tr(
-                    'More: place, race, religion, education, job, parents, notes',
-                    'Lagi: tempat, bangsa, agama, pendidikan, kerja, ibu bapa, catatan',
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.expand_more),
+                  label: Text(
+                    tr(
+                      'More: place, race, religion, education, job, parents, notes',
+                      'Lagi: tempat, bangsa, agama, pendidikan, kerja, ibu bapa, catatan',
+                    ),
                   ),
+                  onPressed: () => setState(() => _more = true),
                 ),
-                onPressed: () => setState(() => _more = true),
               ),
             ),
           if (_more) ...[
-            TextFormField(
-              controller: _birthPlace,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: tr('Place of birth', 'Tempat lahir'),
-                hintText: tr('e.g. Gombak, Selangor', 'cth. Gombak, Selangor'),
+            FormRow(
+              label: tr('Birthplace', 'Tempat lahir'),
+              child: text(
+                _birthPlace,
+                hint: tr('e.g. Gombak, Selangor', 'cth. Gombak, Selangor'),
               ),
             ),
-            SuggestField(
-              controller: _race,
+            FormRow(
               label: tr('Race', 'Bangsa'),
-              options: raceOptions(store.tree),
-            ),
-            SuggestField(
-              controller: _ethnic,
-              label: tr('Ethnic group', 'Suku / keturunan'),
-              hint: tr(
-                'e.g. Minangkabau, Jawa, Bugis, Hakka',
-                'cth. Minangkabau, Jawa, Bugis, Hakka',
+              child: SuggestField(
+                controller: _race,
+                options: raceOptions(store.tree),
               ),
-              options: ethnicOptions(store.tree),
             ),
-            SuggestField(
-              controller: _religion,
+            FormRow(
+              label: tr('Ethnic', 'Suku'),
+              child: SuggestField(
+                controller: _ethnic,
+                hint: tr('e.g. Minangkabau, Jawa', 'cth. Minangkabau, Jawa'),
+                options: ethnicOptions(store.tree),
+              ),
+            ),
+            FormRow(
               label: tr('Religion', 'Agama'),
-              options: religionOptions(store.tree),
-            ),
-            SuggestField(
-              controller: _edu,
-              label: tr('Education (highest)', 'Pendidikan (tertinggi)'),
-              hint: tr(
-                'e.g. SPM, Diploma, Degree',
-                'cth. SPM, Diploma, Ijazah',
+              child: SuggestField(
+                controller: _religion,
+                options: religionOptions(store.tree),
               ),
-              options: educationOptions(store.tree),
             ),
-            SuggestField(
-              controller: _job,
+            FormRow(
+              label: tr('Education', 'Pendidikan'),
+              child: SuggestField(
+                controller: _edu,
+                hint: tr('Highest, e.g. SPM', 'Tertinggi, cth. SPM'),
+                options: educationOptions(store.tree),
+              ),
+            ),
+            FormRow(
               label: tr('Occupation', 'Pekerjaan'),
-              hint: tr(
-                'e.g. Teacher, Farmer, Retired',
-                'cth. Guru, Petani, Pesara',
+              child: SuggestField(
+                controller: _job,
+                hint: tr('e.g. Teacher, Retired', 'cth. Guru, Pesara'),
+                options: occupationOptions(store.tree),
               ),
-              options: occupationOptions(store.tree),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(tr('Passed away', 'Telah meninggal dunia')),
-              value: deceased,
-              onChanged: (v) => setState(() => _data['deceased'] = v),
+            if (widget.addAs != AddAs.father &&
+                widget.addAs != AddAs.mother) ...[
+              FormRow(
+                label: tr('Father', 'Bapa'),
+                child: parentPicker('father', Sex.female),
+              ),
+              FormRow(
+                label: tr('Mother', 'Ibu'),
+                child: parentPicker('mother', Sex.male),
+              ),
+            ],
+            FormRow(
+              label: tr('Passed away', 'Meninggal'),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Switch(
+                  value: deceased,
+                  onChanged: (v) => setState(() => _data['deceased'] = v),
+                ),
+              ),
             ),
             if (deceased) ...[
-              DateField(
-                controller: _death,
-                label: tr('Date of death', 'Tarikh meninggal'),
-                validator: _checkDate,
+              FormRow(
+                label: tr('Died', 'Tarikh'),
+                child: DateField(controller: _death, validator: _checkDate),
               ),
-              TextFormField(
-                controller: _deathPlace,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  labelText: tr('Place of death', 'Tempat meninggal'),
+              FormRow(
+                label: tr('Place', 'Tempat'),
+                child: text(
+                  _deathPlace,
+                  hint: tr('Place of death', 'Tempat meninggal'),
                 ),
               ),
             ],
-            if (widget.addAs != AddAs.father &&
-                widget.addAs != AddAs.mother) ...[
-              parentPicker('father', tr('Father', 'Bapa'), Sex.female),
-              parentPicker('mother', tr('Mother', 'Ibu'), Sex.male),
-            ],
-            TextFormField(
-              controller: _notes,
-              maxLines: 3,
-              minLines: 1,
-              decoration: InputDecoration(
-                labelText: tr('Notes', 'Catatan'),
-                hintText: tr(
-                  'Stories, work, where they lived...',
-                  'Kisah, pekerjaan, tempat tinggal...',
+            FormRow(
+              label: tr('Notes', 'Catatan'),
+              child: text(
+                _notes,
+                maxLines: 4,
+                hint: tr(
+                  'Stories, where they lived...',
+                  'Kisah, tempat tinggal...',
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _uploading ? null : _save,
-            child: Text(tr('Save', 'Simpan')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.check),
+              onPressed: _uploading ? null : _save,
+              label: Text(tr('Save', 'Simpan')),
+            ),
           ),
         ],
       ),
@@ -610,6 +629,34 @@ List<String> raceOptions(FamilyTree tree) => _merge(
         ],
   tree.people.values.map((p) => p.race),
 );
+
+/// One row of the form: label on the left, the field on the right, a thin
+/// line below (the same layout as AkarCash's entry form).
+class FormRow extends StatelessWidget {
+  final String label;
+  final Widget child;
+  const FormRow({super.key, required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(label, style: TextStyle(color: theme.hintColor)),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
 
 /// Highest education choices (Malaysian levels), plus any already used.
 List<String> educationOptions(FamilyTree tree) => _merge(
@@ -765,14 +812,14 @@ List<String> _merge(List<String> base, Iterable<String?> used) {
 /// A text box that suggests choices while typing, but accepts any text.
 class SuggestField extends StatefulWidget {
   final TextEditingController controller;
-  final String label;
+  final String? label; // null when a FormRow shows the label
   final String? hint;
   final List<String> options;
 
   const SuggestField({
     super.key,
     required this.controller,
-    required this.label,
+    this.label,
     required this.options,
     this.hint,
   });
@@ -841,13 +888,13 @@ class _SuggestFieldState extends State<SuggestField> {
 /// records ("1907", "10/1951", "~1850").
 class DateField extends StatelessWidget {
   final TextEditingController controller;
-  final String label;
+  final String? label; // null when a FormRow shows the label
   final FormFieldValidator<String>? validator;
 
   const DateField({
     super.key,
     required this.controller,
-    required this.label,
+    this.label,
     this.validator,
   });
 
