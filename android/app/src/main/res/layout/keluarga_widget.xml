@@ -2,7 +2,9 @@
 <!--
   AkarKeluarga widget (default 4x1): next birthday / anniversary.
   Left: cake icon. Middle: title, name, "In 10 days · turns 68", next one.
-  Right: big day countdown. Code: kotlin/com/akarapps/hub/KeluargaWidgetProvider.kt
+  Right: big day countdown in a purple pill. Slate look like the app:
+  colours in values/widget_colors.xml.
+  Code: kotlin/com/akarapps/hub/KeluargaWidgetProvider.kt
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -14,13 +16,16 @@
     android:paddingHorizontal="12dp"
     android:paddingVertical="4dp">
 
+    <!-- Icon in a dark circle. -->
     <TextView
         android:id="@+id/icon"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="10dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/keluarga_widget_icon_bg"
+        android:gravity="center"
         android:text="🎂"
-        android:textSize="26sp" />
+        android:textSize="22sp" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -32,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Next birthday"
-            android:textColor="@color/widget_text_dim"
+            android:textColor="@color/widget_accent"
             android:textSize="10sp" />
         <TextView
             android:id="@+id/name"
@@ -70,14 +75,18 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
+        android:background="@drawable/keluarga_widget_pill"
         android:gravity="center"
+        android:minWidth="56dp"
         android:orientation="vertical"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="4dp"
         android:visibility="gone">
         <TextView
             android:id="@+id/days"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/widget_accent"
+            android:textColor="@color/widget_on_highlight"
             android:textSize="24sp"
             android:textStyle="bold" />
         <TextView
@@ -85,7 +94,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="days"
-            android:textColor="@color/widget_text_dim"
+            android:textColor="@color/widget_on_highlight"
             android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>
