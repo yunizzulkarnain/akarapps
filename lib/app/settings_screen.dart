@@ -7,6 +7,7 @@ import '../features/cash/cloud/cash_inbox.dart';
 import '../features/cash/screens/cloud_screen.dart';
 import '../features/cash/screens/import_screen.dart';
 import 'about_screen.dart';
+import 'app_theme.dart';
 import 'crash_report.dart';
 import 'lang.dart';
 import 'language_picker.dart';
@@ -71,6 +72,15 @@ class SettingsScreen extends StatelessWidget {
             title: Text(tr('Language', 'Bahasa')),
             subtitle: Text(tr('English', 'Bahasa Melayu')),
             onTap: () => pickLanguage(context),
+          ),
+          ValueListenableBuilder(
+            valueListenable: AppTheme.current,
+            builder: (context, _, _) => ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: Text(tr('Theme', 'Tema')),
+              subtitle: Text(AppTheme.spec.name()),
+              onTap: () => pickTheme(context),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.info_outline),

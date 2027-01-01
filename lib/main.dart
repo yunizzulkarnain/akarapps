@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/background.dart';
 import 'app/crash_report.dart';
+import 'app/app_theme.dart';
 import 'app/lang.dart';
 import 'app/home_screen.dart';
 import 'app/modules.dart';
@@ -20,6 +21,7 @@ import 'features/cash/services/cash_book.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.load();
+  await AppTheme.load();
   await AmountMask.load();
   if (!kIsWeb) await _startCrashReports();
   // Background work for all modules (Android only); no need to wait.
@@ -54,22 +56,6 @@ Future<void> _startCrashReports() async {
     return true;
   };
 }
-
-/// Screen changes without snapshot images. Android's default transition
-/// takes a picture of each screen to animate it; on some phones (Redmi,
-/// Android 16, OpenGL) Flutter's graphics engine crashes making that picture
-/// (impeller BlitCopyBufferToTexture via CreateSnapshotSurface), which was
-/// the "AkarApps has stopped" when opening a screen, e.g. from the widget.
-const _noSnapshots = PageTransitionsTheme(
-  builders: {
-    TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
-      allowSnapshotting: false,
-    ),
-  },
-);
-
-/// Old-wood brown from the logo, used to colour the whole app.
-const _wood = Color(0xFF7A4A24);
 
 class AkarApps extends StatefulWidget {
   const AkarApps({super.key});
@@ -136,7 +122,7 @@ class _AkarAppsState extends State<AkarApps> {
     // Rebuild everything when the language changes. (The eye button only
     // redraws the AkarCash screens that show amounts, which is much faster.)
     return ListenableBuilder(
-      listenable: Lang.current,
+      listenable: Listenable.merge([Lang.current, AppTheme.current]),
       builder: (context, _) => _app(),
     );
   }
@@ -145,17 +131,10 @@ class _AkarAppsState extends State<AkarApps> {
     return MaterialApp(
       navigatorKey: _nav,
       title: _webModule?.title ?? 'AkarApps',
-      theme: ThemeData(
-        colorSchemeSeed: _wood,
-        useMaterial3: true,
-        pageTransitionsTheme: _noSnapshots,
-      ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: _wood,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-        pageTransitionsTheme: _noSnapshots,
-      ),
+      // Themes live in app/app_theme.dart; Settings › Theme picks one.
+      theme: AppTheme.spec.light,
+      darkTheme: AppTheme.spec.dark,
+      themeMode: AppTheme.spec.mode,
       // The web version opens one module on its own, picked by the
       // address: akarapps.pages.dev/akar-cash/ or /akar-keluarga/.
       home: _webModule == null
