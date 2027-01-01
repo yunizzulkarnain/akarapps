@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
@@ -130,28 +131,57 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               ? const Center(child: CircularProgressIndicator())
               : TabBarView(
                   children: [
-                    for (final income in [false, true])
-                      ListView(
-                        padding: const EdgeInsets.only(bottom: 88),
-                        children: [
-                          for (final c in book.categories(income: income))
-                            ListTile(
-                              leading: Text(
-                                c.emoji,
-                                style: const TextStyle(fontSize: 22),
-                              ),
-                              title: Text(c.name),
-                              subtitle: c.subs.isEmpty
-                                  ? null
-                                  : Text(c.subs.join(', ')),
-                              onTap: () => _edit(c, income),
-                            ),
-                        ],
-                      ),
+                    for (final income in [false, true]) _list(book, income),
                   ],
                 ),
         ),
       ),
+    );
+  }
+
+  Widget _tile(CashCategory c, bool income, {bool circle = false}) {
+    final emoji = Text(c.emoji, style: const TextStyle(fontSize: 22));
+    return ListTile(
+      leading: circle
+          ? CircleAvatar(
+              radius: 20,
+              backgroundColor: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest,
+              child: emoji,
+            )
+          : emoji,
+      title: Text(c.name),
+      subtitle: c.subs.isEmpty ? null : Text(c.subs.join(', ')),
+      onTap: () => _edit(c, income),
+    );
+  }
+
+  /// Slate: all categories in one sunk card, each emoji in a round chip,
+  /// thin lines between. Wood: the plain list.
+  Widget _list(CashBook book, bool income) {
+    final cats = book.categories(income: income);
+    if (!AppLook.of(context).sunken) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 88),
+        children: [for (final c in cats) _tile(c, income)],
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+      children: [
+        SunkCard(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < cats.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 72, endIndent: 16),
+                _tile(cats[i], income, circle: true),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
