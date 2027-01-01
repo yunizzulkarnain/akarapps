@@ -131,3 +131,25 @@ List<BillSuggestion> suggestBills(
   out.sort((a, b) => a.typicalDay.compareTo(b.typicalDay));
   return out;
 }
+
+/// Total paid for all [bills] in each of the [count] months ending with
+/// [month], oldest first. An entry that matches two bills counts once.
+List<(DateTime, int)> billsHistory(
+  List<CashBill> bills,
+  Iterable<CashEntry> all,
+  DateTime month, {
+  int count = 6,
+}) {
+  final list = all.toList();
+  return [
+    for (var i = count - 1; i >= 0; i--)
+      () {
+        final m = DateTime(month.year, month.month - i);
+        final paid = inMonth(
+          list,
+          m,
+        ).where((e) => bills.any((b) => paysBill(e, b)));
+        return (m, paid.fold(0, (s, e) => s + e.amountSen));
+      }(),
+  ];
+}

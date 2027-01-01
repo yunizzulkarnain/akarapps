@@ -8,6 +8,7 @@ import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor;
 import 'entry_edit_screen.dart';
+import 'stats_screen.dart' show BarsPainter;
 
 /// Bills checklist for one month: paid, due or overdue. Tap an unpaid bill
 /// to pay it (a new entry filled in from the bill). Manage the bill list,
@@ -58,6 +59,56 @@ class _BillsScreenState extends State<BillsScreen> {
               listenable: Listenable.merge([book.changes, AmountMask.hidden]),
               builder: (context, _) => _body(book),
             ),
+    );
+  }
+
+  /// Total paid for monthly payments in the last 6 months; the shown month
+  /// is the last bar. Tap a month to open it.
+  Widget _history(CashBook book) {
+    final theme = Theme.of(context);
+    final history = billsHistory(book.bills, book.entries, _month);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 100,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: BarsPainter([
+                for (final h in history) (0, h.$2),
+              ], gridColor: theme.dividerColor),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (final h in history)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => setState(() => _month = h.$1),
+                    child: Column(
+                      children: [
+                        Text(
+                          monthLabel(h.$1).split(' ').first,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: h.$1 == _month ? FontWeight.bold : null,
+                          ),
+                        ),
+                        Text(
+                          AmountMask.hidden.value
+                              ? '•••'
+                              : (h.$2 / 100).toStringAsFixed(0),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -119,6 +170,7 @@ class _BillsScreenState extends State<BillsScreen> {
             ),
           )
         else ...[
+          _history(book),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(

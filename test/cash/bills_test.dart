@@ -108,4 +108,18 @@ void main() {
     other.applyRemote([('bill', tnb.toJson())]);
     expect(other.bills.single.name, 'TNB');
   });
+
+  test('6-month history adds up what was paid for bills each month', () {
+    final all = [
+      pay(DateTime(2027, 1, 1), 'bil', 'TNB', sen: 6120),
+      pay(DateTime(2027, 1, 1), 'kereta', 'Maybank', sen: 43100, bill: 'loan'),
+      pay(DateTime(2026, 12, 3), 'bil', 'TNB', sen: 7380),
+      pay(DateTime(2026, 12, 9), 'bil', 'Other', sen: 999), // not a bill
+      pay(DateTime(2026, 7, 1), 'bil', 'TNB'), // 7 months back: not shown
+    ];
+    final h = billsHistory([tnb, loan], all, DateTime(2027, 1));
+    expect(h.length, 6);
+    expect(h.first.$1, DateTime(2026, 8));
+    expect(h.map((x) => x.$2), [0, 0, 0, 0, 7380, 49220]);
+  });
 }
