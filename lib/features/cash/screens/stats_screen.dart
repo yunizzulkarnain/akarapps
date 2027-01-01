@@ -65,6 +65,12 @@ class _StatsScreenState extends State<StatsScreen> {
     }
   }
 
+  String _periodName(StatsPeriod p) => switch (p) {
+    StatsPeriod.week => tr('Weekly', 'Mingguan'),
+    StatsPeriod.month => tr('Monthly', 'Bulanan'),
+    StatsPeriod.year => tr('Yearly', 'Tahunan'),
+  };
+
   @override
   Widget build(BuildContext context) {
     final book = _book;
@@ -80,24 +86,35 @@ class _StatsScreenState extends State<StatsScreen> {
             ],
           ),
           actions: [
-            DropdownButton<StatsPeriod>(
-              value: _period,
-              underline: const SizedBox(),
-              items: [
-                DropdownMenuItem(
-                  value: StatsPeriod.week,
-                  child: Text(tr('Weekly', 'Mingguan')),
-                ),
-                DropdownMenuItem(
-                  value: StatsPeriod.month,
-                  child: Text(tr('Monthly', 'Bulanan')),
-                ),
-                DropdownMenuItem(
-                  value: StatsPeriod.year,
-                  child: Text(tr('Yearly', 'Tahunan')),
-                ),
+            // A rounded pill that opens a menu (the dropdown looked boxy).
+            PopupMenuButton<StatsPeriod>(
+              initialValue: _period,
+              tooltip: tr('Period', 'Tempoh'),
+              onSelected: (p) => setState(() => _period = p),
+              itemBuilder: (_) => [
+                for (final p in StatsPeriod.values)
+                  CheckedPopupMenuItem(
+                    value: p,
+                    checked: p == _period,
+                    child: Text(_periodName(p)),
+                  ),
               ],
-              onChanged: (p) => setState(() => _period = p!),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_periodName(_period)),
+                    const Icon(Icons.arrow_drop_down, size: 20),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(width: 12),
           ],
