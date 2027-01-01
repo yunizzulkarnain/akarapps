@@ -115,3 +115,45 @@ List<LedgerLine> accountLedger(CashAccount account, Iterable<CashEntry> all) {
   }
   return out.reversed.toList();
 }
+
+/// Notes to offer while typing an entry's note, most used first.
+/// Empty [typed]: the notes used before with this category › subcategory.
+/// Otherwise: any note containing [typed] (same category first).
+/// Looks at the last [months] months; each note once, newest spelling.
+List<String> noteSuggestions(
+  Iterable<CashEntry> all, {
+  String? categoryId,
+  String sub = '',
+  String typed = '',
+  DateTime? now,
+  int months = 18,
+  int limit = 6,
+}) {
+  final n = now ?? DateTime.now();
+  final since = DateTime(n.year, n.month - months, n.day);
+  final q = typed.trim().toLowerCase();
+  final score = <String, double>{};
+  final spelling = <String, (DateTime, String)>{};
+  for (final e in all) {
+    final note = e.note.trim();
+    if (note.isEmpty || e.isTransfer || e.time.isBefore(since)) continue;
+    final key = note.toLowerCase();
+    if (note.startsWith('enc1:') || key == q) continue; // not unlocked / done
+    final same = categoryId != null && e.categoryId == categoryId;
+    final sameSub = same && e.sub == sub;
+    if (q.isEmpty) {
+      if (!same) continue;
+    } else if (!key.contains(q)) {
+      continue;
+    }
+    // Same subcategory counts most, then same category; starts-with first.
+    var s = sameSub ? 3.0 : (same ? 2.0 : 1.0);
+    if (q.isNotEmpty && key.startsWith(q)) s *= 2;
+    score[key] = (score[key] ?? 0) + s;
+    final prev = spelling[key];
+    if (prev == null || e.time.isAfter(prev.$1)) spelling[key] = (e.time, note);
+  }
+  final keys = score.keys.toList()
+    ..sort((a, b) => score[b]!.compareTo(score[a]!));
+  return [for (final k in keys.take(limit)) spelling[k]!.$2];
+}

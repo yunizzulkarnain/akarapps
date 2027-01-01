@@ -64,4 +64,39 @@ void main() {
       ]);
     },
   );
+
+  test('note suggestions: this category first, then matches while typing', () {
+    final now = DateTime(2027, 1, 1);
+    CashEntry n(String note, String cat, {String sub = '', int daysAgo = 1}) =>
+        CashEntry(
+          type: EntryType.expense,
+          amountSen: 100,
+          accountId: 'a',
+          categoryId: cat,
+          sub: sub,
+          note: note,
+          time: now.subtract(Duration(days: daysAgo)),
+        );
+    final all = [
+      n('Ngaji', 'belajar', sub: 'Kelas'),
+      n('ngaji', 'belajar', sub: 'Kelas', daysAgo: 40),
+      n('Ngaji', 'belajar', sub: 'Kelas', daysAgo: 70),
+      n('Buku latihan', 'belajar', sub: 'Buku'),
+      n('Nasi lemak', 'makan'),
+      n('Nasi ayam', 'makan'),
+      n('Nasi lemak', 'makan', daysAgo: 3),
+      n('Old note', 'belajar', daysAgo: 900), // too old
+      n('enc1:abcd', 'belajar'), // locked note
+    ];
+    expect(
+      noteSuggestions(all, categoryId: 'belajar', sub: 'Kelas', now: now),
+      ['Ngaji', 'Buku latihan'],
+    );
+    expect(noteSuggestions(all, typed: 'nasi', now: now), [
+      'Nasi lemak',
+      'Nasi ayam',
+    ]);
+    expect(noteSuggestions(all, typed: 'ngaji', now: now), isEmpty);
+    expect(noteSuggestions(all, typed: 'nga', now: now), ['Ngaji']);
+  });
 }

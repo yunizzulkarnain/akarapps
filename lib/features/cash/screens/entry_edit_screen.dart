@@ -11,6 +11,7 @@ import 'package:open_filex/open_filex.dart';
 
 import '../../../app/lang.dart';
 import '../logic/money.dart';
+import '../logic/cash_summary.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import '../services/receipts.dart';
@@ -534,6 +535,40 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
             hintText: tr('e.g. Nasi lemak', 'cth. Nasi lemak'),
           ),
         ),
+      ),
+      // Notes used before: this category's when empty, matches while typing.
+      ListenableBuilder(
+        listenable: _note,
+        builder: (context, _) {
+          final book = _book;
+          if (book == null) return const SizedBox();
+          final notes = noteSuggestions(
+            book.entries,
+            categoryId: _categoryId,
+            sub: _sub,
+            typed: _note.text,
+          );
+          if (notes.isEmpty) return const SizedBox();
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(116, 6, 16, 6),
+            child: Row(
+              children: [
+                for (final n in notes)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ActionChip(
+                      label: Text(n),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _note
+                        ..text = n
+                        ..selection = TextSelection.collapsed(offset: n.length),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
       // 5. Description (longer)
       _FieldRow(
