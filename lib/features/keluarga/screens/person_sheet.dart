@@ -61,180 +61,164 @@ class _PersonSheetState extends State<_PersonSheet> {
 
     Widget relatives(String title, List<Person> ps, {bool couple = false}) {
       if (ps.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      return FormRow(
+        label: title,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            Text(title, style: theme.textTheme.labelLarge),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final x in ps)
-                  InputChip(
-                    avatar: PersonAvatar(x, radius: 12),
-                    label: Text(x.name),
-                    onPressed: () => setState(() => _id = x.id),
-                    // Spouses: the pencil edits the marriage date.
-                    deleteIcon: couple
-                        ? const Icon(Icons.edit, size: 16)
-                        : null,
-                    deleteButtonTooltipMessage: tr('Marriage', 'Perkahwinan'),
-                    onDeleted: couple ? () => editCouple(context, p, x) : null,
-                  ),
-              ],
-            ),
+            for (final x in ps)
+              InputChip(
+                avatar: PersonAvatar(x, radius: 12),
+                label: Text(x.name),
+                onPressed: () => setState(() => _id = x.id),
+                // Spouses: the pencil edits the marriage date.
+                deleteIcon: couple ? const Icon(Icons.edit, size: 16) : null,
+                deleteButtonTooltipMessage: tr('Marriage', 'Perkahwinan'),
+                onDeleted: couple ? () => editCouple(context, p, x) : null,
+              ),
           ],
         ),
       );
     }
 
+    /// A read-only row: label on the left, value on the right.
+    Widget info(String label, String? value) {
+      if (value == null || value.isEmpty) return const SizedBox.shrink();
+      return FormRow(
+        label: label,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(value, style: theme.textTheme.bodyLarge),
+        ),
+      );
+    }
+
+    final dead = p.isDeceased(now);
+    // Laid out like AkarCash: a centred header, then label/value rows with
+    // thin lines between them, then pill buttons.
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.6,
+      initialChildSize: 0.7,
       maxChildSize: 0.95,
       builder: (context, scroll) => ListView(
         controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          Row(
+          Column(
             children: [
-              PersonAvatar(p, radius: 28),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p.name, style: theme.textTheme.titleLarge),
-                    Text(
-                      relationOf(p, links),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
+              PersonAvatar(p, radius: 36),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  p.name,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge,
                 ),
               ),
+              Text(
+                relationOf(p, links),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
           ),
-          const SizedBox(height: 12),
-          if (p.birth != null || p.birthPlace != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.cake_outlined),
-              title: Text(tr('Born', 'Lahir')),
-              subtitle: Text(event(p.birth, p.birthPlace)),
+          Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: theme.dividerColor)),
             ),
-          if (p.isDeceased(now))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.local_florist_outlined),
-              title: Text(tr('Died', 'Meninggal dunia')),
-              subtitle: Text(
-                event(
-                  p.death,
-                  p.deathPlace,
-                ).ifEmpty(tr('Date not known', 'Tarikh tidak diketahui')),
-              ),
-            ),
+          ),
+          info(tr('Born', 'Lahir'), event(p.birth, p.birthPlace)),
           if (age != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.hourglass_bottom),
-              title: Text(
-                p.isDeceased(now)
-                    ? tr('Age at death', 'Umur ketika meninggal')
-                    : tr('Age', 'Umur'),
-              ),
-              subtitle: Text(tr('$age years', '$age tahun')),
+            info(
+              dead ? tr('Age at death', 'Umur meninggal') : tr('Age', 'Umur'),
+              tr('$age years', '$age tahun'),
             ),
-          if (p.education != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.school_outlined),
-              title: Text(tr('Education', 'Pendidikan')),
-              subtitle: Text(p.education!),
+          if (dead)
+            info(
+              tr('Died', 'Meninggal'),
+              event(
+                p.death,
+                p.deathPlace,
+              ).ifEmpty(tr('Date not known', 'Tarikh tidak diketahui')),
             ),
-          if (p.occupation != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.work_outline),
-              title: Text(tr('Occupation', 'Pekerjaan')),
-              subtitle: Text(p.occupation!),
-            ),
-          if (p.religion != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.mosque_outlined),
-              title: Text(tr('Religion', 'Agama')),
-              subtitle: Text(p.religion!),
-            ),
-          if (p.race != null || p.ethnic != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.diversity_1_outlined),
-              title: Text(tr('Race · ethnic group', 'Bangsa · suku')),
-              subtitle: Text([?p.race, ?p.ethnic].join(' · ')),
-            ),
-          if (p.notes.isNotEmpty)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.notes),
-              title: Text(tr('Notes', 'Catatan')),
-              subtitle: Text(p.notes),
-            ),
+          info(tr('Race', 'Bangsa'), p.race),
+          info(tr('Ethnic', 'Suku'), p.ethnic),
+          info(tr('Religion', 'Agama'), p.religion),
+          info(tr('Education', 'Pendidikan'), p.education),
+          info(tr('Occupation', 'Pekerjaan'), p.occupation),
           relatives(tr('Parents', 'Ibu bapa'), tree.parentsOf(p)),
           relatives(tr('Spouse', 'Pasangan'), tree.spousesOf(p), couple: true),
           relatives(tr('Siblings', 'Adik-beradik'), tree.siblingsOf(p)),
           relatives(tr('Children', 'Anak'), tree.childrenOf(p)),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                icon: const Icon(Icons.edit_outlined),
-                label: Text(tr('Edit', 'Ubah')),
-                onPressed: () => showPersonForm(context, personId: p.id),
-              ),
-              MenuAnchor(
-                builder: (context, menu, _) => FilledButton.tonalIcon(
-                  icon: const Icon(Icons.person_add_alt),
-                  label: Text(tr('Add relative', 'Tambah saudara')),
-                  onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          info(tr('Notes', 'Catatan'), p.notes),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton.icon(
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(tr('Edit', 'Ubah')),
+                  onPressed: () => showPersonForm(context, personId: p.id),
                 ),
-                menuChildren: [
-                  for (final a in AddAs.values)
-                    if (!(a == AddAs.father && tree.fatherOf(p) != null) &&
-                        !(a == AddAs.mother && tree.motherOf(p) != null))
-                      MenuItemButton(
-                        onPressed: () =>
-                            showPersonForm(context, addAs: a, relative: p),
-                        child: Text(addAsLabel(a)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: MenuAnchor(
+                        builder: (context, menu, _) => OutlinedButton.icon(
+                          icon: const Icon(Icons.person_add_alt),
+                          label: Text(tr('Add relative', 'Tambah saudara')),
+                          onPressed: () =>
+                              menu.isOpen ? menu.close() : menu.open(),
+                        ),
+                        menuChildren: [
+                          for (final a in AddAs.values)
+                            if (!(a == AddAs.father &&
+                                    tree.fatherOf(p) != null) &&
+                                !(a == AddAs.mother &&
+                                    tree.motherOf(p) != null))
+                              MenuItemButton(
+                                onPressed: () => showPersonForm(
+                                  context,
+                                  addAs: a,
+                                  relative: p,
+                                ),
+                                child: Text(addAsLabel(a)),
+                              ),
+                        ],
                       ),
-                ],
-              ),
-              if (widget.onShowInTree != null)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.account_tree_outlined),
-                  label: Text(tr('Show in tree', 'Lihat dalam pokok')),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    widget.onShowInTree!(p);
-                  },
+                    ),
+                    if (widget.onShowInTree != null) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.account_tree_outlined),
+                          label: Text(tr('Show in tree', 'Lihat di pokok')),
+                          onPressed: () {
+                            Navigator.pop(context);
+                            widget.onShowInTree!(p);
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              if (p.id != store.meId)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.person_pin_outlined),
-                  label: Text(tr('This is me', 'Ini saya')),
-                  onPressed: () {
-                    store.setMe(p.id);
-                    Navigator.pop(context);
-                  },
-                ),
-            ],
+                if (p.id != store.meId)
+                  TextButton.icon(
+                    icon: const Icon(Icons.person_pin_outlined),
+                    label: Text(tr('This is me', 'Ini saya')),
+                    onPressed: () {
+                      store.setMe(p.id);
+                      Navigator.pop(context);
+                    },
+                  ),
+              ],
+            ),
           ),
         ],
       ),
