@@ -11,7 +11,7 @@ import '../services/bill_notifications.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor;
 import 'entry_edit_screen.dart';
-import 'stats_screen.dart' show BarsPainter;
+import 'stats_screen.dart' show BarsPainter, statsSection;
 
 /// Bills checklist for one month: paid, due or overdue. Tap an unpaid bill
 /// to pay it (a new entry filled in from the bill). Manage the bill list,
@@ -219,43 +219,59 @@ class _BillsScreenState extends State<BillsScreen> {
             ),
           )
         else ...[
-          _history(book),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: AppLook.of(context).rings
-                ? Row(
-                    children: [
-                      ProgressRing(
-                        value: paid / list.length,
-                        center: '$paid',
-                        caption: tr('of ${list.length}', 'dari ${list.length}'),
+          statsSection(
+            context,
+            padding: const EdgeInsets.only(top: 14, bottom: 6),
+            [
+              _history(book),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: AppLook.of(context).rings
+                    ? Row(
+                        children: [
+                          ProgressRing(
+                            value: paid / list.length,
+                            center: '$paid',
+                            caption: tr(
+                              'of ${list.length}',
+                              'dari ${list.length}',
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Text(
+                            tr(
+                              '$paid of ${list.length} paid',
+                              '$paid daripada ${list.length} dibayar',
+                            ),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(
+                              '$paid of ${list.length} paid',
+                              '$paid daripada ${list.length} dibayar',
+                            ),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(value: paid / list.length),
+                        ],
                       ),
-                      const SizedBox(width: 16),
-                      Text(
-                        tr(
-                          '$paid of ${list.length} paid',
-                          '$paid daripada ${list.length} dibayar',
-                        ),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr(
-                          '$paid of ${list.length} paid',
-                          '$paid daripada ${list.length} dibayar',
-                        ),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 6),
-                      LinearProgressIndicator(value: paid / list.length),
-                    ],
-                  ),
+              ),
+            ],
           ),
-          for (final s in list) _tile(book, s),
+          // Slate: the bills sit in one sunk card with thin lines between.
+          statsSection(context, [
+            for (var i = 0; i < list.length; i++) ...[
+              if (i > 0 && AppLook.of(context).sunken)
+                const Divider(height: 1, indent: 16, endIndent: 16),
+              _tile(book, list[i]),
+            ],
+          ]),
         ],
       ],
     );
