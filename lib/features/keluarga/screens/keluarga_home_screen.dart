@@ -235,45 +235,126 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
     );
   }
 
+  /// Big icon set into a sunk circle, a title and a short line, centred
+  /// (the Slate look; plain on Wood).
+  Widget _hero(IconData icon, String title, String text) {
+    final theme = Theme.of(context);
+    final look = AppLook.of(context);
+    return Column(
+      children: [
+        Container(
+          width: 112,
+          height: 112,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: look.sunken
+                ? look.sunkFill
+                : theme.colorScheme.surfaceContainerHigh,
+            border: Border.all(
+              color: look.sunken ? look.sunkEdge : Colors.transparent,
+            ),
+          ),
+          child: CustomPaint(
+            foregroundPainter: look.sunken
+                ? const InsetShadowPainter(radius: 56)
+                : null,
+            child: Icon(icon, size: 52, color: theme.colorScheme.primary),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          title,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _signIn(BuildContext context) {
     final theme = Theme.of(context);
+    Widget point(IconData icon, Color color, String text) => ListTile(
+      leading: CircleAvatar(
+        backgroundColor: color.withValues(alpha: 0.18),
+        foregroundColor: color,
+        child: Icon(icon, size: 20),
+      ),
+      title: Text(text),
+    );
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
       children: [
-        Icon(Icons.diversity_3, size: 64, color: theme.colorScheme.primary),
-        const SizedBox(height: 16),
-        Text(
+        _hero(
+          Icons.diversity_3,
           tr(
             'Build your family tree together',
             'Bina salasilah keluarga bersama',
           ),
-          style: theme.textTheme.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 12),
-        Text(
           tr(
-            'Sign in with Google. Your tree is saved in the cloud, so it is the same on your phone and the web, and family you invite can add to it.',
-            'Log masuk dengan Google. Salasilah disimpan di awan, jadi sama di telefon dan web, dan keluarga yang dijemput boleh menambahnya.',
+            'Sign in with Google to start.',
+            'Log masuk dengan Google untuk mula.',
           ),
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
+        SunkCard(
+          child: Column(
+            children: [
+              point(
+                Icons.cloud_done_outlined,
+                theme.colorScheme.primary,
+                tr(
+                  'Saved in the cloud: the same tree on your phone and the web',
+                  'Disimpan di awan: salasilah sama di telefon dan web',
+                ),
+              ),
+              point(
+                Icons.group_add_outlined,
+                theme.colorScheme.secondary,
+                tr(
+                  'Invite family by Gmail; they can add and edit too',
+                  'Jemput keluarga melalui Gmail; mereka boleh tambah dan ubah',
+                ),
+              ),
+              point(
+                Icons.cake_outlined,
+                theme.colorScheme.tertiary,
+                tr(
+                  'Birthdays on your home screen widget',
+                  'Hari jadi di widget skrin utama',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 28),
         Center(
           child: kIsWeb
               ? googleWebButton()
-              : FilledButton.icon(
-                  icon: const Icon(Icons.login),
-                  label: Text(
-                    tr('Sign in with Google', 'Log masuk dengan Google'),
+              : SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.login),
+                    label: Text(
+                      tr('Sign in with Google', 'Log masuk dengan Google'),
+                    ),
+                    onPressed: () async {
+                      try {
+                        await cloud.signIn();
+                      } catch (e) {
+                        _snack(e);
+                      }
+                    },
                   ),
-                  onPressed: () async {
-                    try {
-                      await cloud.signIn();
-                    } catch (e) {
-                      _snack(e);
-                    }
-                  },
                 ),
         ),
         const SizedBox(height: 12),
@@ -335,26 +416,18 @@ class _KeluargaHomeScreenState extends State<KeluargaHomeScreen> {
   }
 
   Widget _start(BuildContext context) {
-    final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(16, 48, 16, 24),
       children: [
-        Icon(Icons.person_add_alt, size: 64, color: theme.colorScheme.primary),
-        const SizedBox(height: 16),
-        Text(
+        _hero(
+          Icons.person_add_alt,
           tr('Start with yourself', 'Mula dengan diri anda'),
-          style: theme.textTheme.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
           tr(
             'Then add your parents, brothers and sisters, and keep going up the tree.',
             'Kemudian tambah ibu bapa, adik-beradik, dan terus naik ke atas salasilah.',
           ),
-          textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 28),
         FilledButton.icon(
           icon: const Icon(Icons.add),
           label: Text(tr('Add yourself', 'Tambah diri anda')),
