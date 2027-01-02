@@ -507,18 +507,31 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
         if (_searching) ...[
           if (!sunk) const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              tr(
-                '${entries.length} in ${_label(range)}',
-                '${entries.length} dalam ${_label(range)}',
-              ),
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
-          for (final e in (entries..sort((a, b) => b.time.compareTo(a.time))))
-            _entryTile(book, e),
+          () {
+            final sorted = entries..sort((a, b) => b.time.compareTo(a.time));
+            return statsSection(
+              context,
+              padding: const EdgeInsets.only(top: 14, bottom: 6),
+              [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    tr(
+                      '${entries.length} in ${_label(range)}',
+                      '${entries.length} dalam ${_label(range)}',
+                    ),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                // Slate: thin lines between results, inside the card.
+                for (var i = 0; i < sorted.length; i++) ...[
+                  if (sunk && i > 0)
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                  _entryTile(book, sorted[i]),
+                ],
+              ],
+            );
+          }(),
         ],
       ],
     );
