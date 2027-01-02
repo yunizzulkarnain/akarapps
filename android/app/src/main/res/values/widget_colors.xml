@@ -9,4 +9,5 @@
     <color name="widget_on_highlight">#FFFFFF</color>
     <color name="widget_border">#3A4050</color>
     <color name="widget_sunk">#1F232B</color>
+    <color name="widget_expense">#EF8F72</color>
 </resources>

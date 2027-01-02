@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   AkarCash widget (default 4x1). Left: today's spending + month total.
-  Right: three quick-add category buttons and a "+" button.
+  Right: three quick-add category buttons (dark sunk tiles) and a purple
+  "+" button. Slate look like the app: colours in values/widget_colors.xml.
   Code: kotlin/com/akarapps/hub/CashWidgetProvider.kt
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -27,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Spent today"
-            android:textColor="@color/widget_text_dim"
+            android:textColor="@color/widget_accent"
             android:textSize="10sp" />
         <TextView
             android:id="@+id/today"
@@ -35,7 +36,7 @@
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="RM 0.00"
-            android:textColor="@color/widget_text"
+            android:textColor="@color/widget_expense"
             android:textSize="16sp"
             android:textStyle="bold" />
         <TextView
@@ -55,7 +56,7 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@drawable/widget_cell_highlight"
+        android:background="@drawable/cash_widget_cell"
         android:layout_marginHorizontal="2dp"
         android:gravity="center"
         android:orientation="vertical">
@@ -71,7 +72,7 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@drawable/widget_cell_highlight"
+        android:background="@drawable/cash_widget_cell"
         android:layout_marginHorizontal="2dp"
         android:gravity="center"
         android:orientation="vertical">
@@ -87,7 +88,7 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@drawable/widget_cell_highlight"
+        android:background="@drawable/cash_widget_cell"
         android:layout_marginHorizontal="2dp"
         android:gravity="center"
         android:orientation="vertical">
@@ -101,6 +102,7 @@
     <!-- "+": new entry, choose the category in the app. -->
     <LinearLayout
         android:id="@+id/q_add"
+        android:background="@drawable/cash_widget_add"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
@@ -108,8 +110,8 @@
         android:gravity="center"
         android:orientation="vertical">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="+" android:textColor="@color/widget_accent" android:textSize="24sp" />
+            android:text="+" android:textColor="@color/widget_on_highlight" android:textSize="24sp" />
         <TextView android:id="@+id/add_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Add" android:textColor="@color/widget_text" android:textSize="10sp" />
+            android:text="Add" android:textColor="@color/widget_on_highlight" android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AkarCash widget: dark "sunk" tile behind each quick-add category
+     (Slate look, like the sunk cards in the app). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="2dp"
+    android:insetRight="2dp"
+    android:insetTop="6dp"
+    android:insetBottom="6dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/widget_sunk" />
+        <stroke android:width="1dp" android:color="@color/widget_border" />
+        <corners android:radius="14dp" />
+    </shape>
+</inset>
