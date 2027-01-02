@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../../../app/crash_report.dart';
 import '../cloud/cash_inbox.dart';
 import '../statements/pdf_rows.dart';
@@ -439,7 +440,7 @@ class _InboxScreenState extends State<InboxScreen> {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
       children: [
         _head(tr('Months checked', 'Bulan disemak')),
-        Card(
+        SunkCard(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -482,7 +483,7 @@ class _InboxScreenState extends State<InboxScreen> {
         ),
         _head(tr('Checked', 'Disemak')),
         for (final r in h)
-          Card(
+          SunkCard(
             child: ListTile(
               leading: Icon(
                 r.source == 'upload' ? Icons.upload_file : Icons.mail_outline,
@@ -528,7 +529,7 @@ class _InboxScreenState extends State<InboxScreen> {
     child: Text(t, style: TextStyle(color: c, fontSize: 12)),
   );
 
-  Widget _okTile(InboxItem i) => Card(
+  Widget _okTile(InboxItem i) => SunkCard(
     child: ListTile(
       title: Text(i.senderName),
       subtitle: Column(
@@ -553,7 +554,7 @@ class _InboxScreenState extends State<InboxScreen> {
     ),
   );
 
-  Widget _askTile(InboxItem i) => Card(
+  Widget _askTile(InboxItem i) => SunkCard(
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -596,7 +597,7 @@ class _InboxScreenState extends State<InboxScreen> {
     ),
   );
 
-  Widget _badTile(InboxItem i) => Card(
+  Widget _badTile(InboxItem i) => SunkCard(
     child: ListTile(
       leading: const Icon(Icons.gpp_bad_outlined, color: Colors.red),
       title: Text(i.senderName),

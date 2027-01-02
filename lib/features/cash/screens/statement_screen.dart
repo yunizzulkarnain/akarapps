@@ -388,7 +388,7 @@ class _StatementScreenState extends State<StatementScreen> {
         Text(value, style: style),
       ],
     );
-    return Card(
+    return SunkCard(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -460,7 +460,7 @@ class _StatementScreenState extends State<StatementScreen> {
     final done = _handled.contains(l.key);
     return Opacity(
       opacity: done ? .5 : 1,
-      child: Card(
+      child: SunkCard(
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -516,7 +516,7 @@ class _StatementScreenState extends State<StatementScreen> {
     final cat = book.categoryById(e.categoryId)?.name ?? '';
     return Opacity(
       opacity: done ? .5 : 1,
-      child: Card(
+      child: SunkCard(
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -567,7 +567,7 @@ class _StatementScreenState extends State<StatementScreen> {
     final on = _merchant[m.line.key] ?? _wantsMerchant(m);
     final cat = book.categoryById(e.categoryId);
     final shown = on ? noteWithMerchant(e.note, m.line.merchant) : e.note;
-    return Card(
+    return SunkCard(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Column(
         children: [
