@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../logic/amount_mask.dart';
 import '../logic/cash_summary.dart';
 import '../logic/money.dart';
@@ -105,14 +106,25 @@ class _AccountScreenState extends State<AccountScreen> {
       days.putIfAbsent(DateTime(t.year, t.month, t.day), () => []).add(l);
     }
 
+    // Slate: balance, month totals and each day sit in sunk cards.
+    final sunk = AppLook.of(context).sunken;
+    Widget box(Widget child, {EdgeInsets? pad}) => sunk
+        ? SunkCard(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: pad == null ? child : Padding(padding: pad, child: child),
+          )
+        : child;
+
     return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(top: sunk ? 8 : 0, bottom: 32),
       children: [
-        ListTile(
-          title: Text(tr('Balance now', 'Baki sekarang')),
-          trailing: Text(
-            showRm(balanceOf(acc, book.entries)),
-            style: theme.textTheme.titleMedium,
+        box(
+          ListTile(
+            title: Text(tr('Balance now', 'Baki sekarang')),
+            trailing: Text(
+              showRm(balanceOf(acc, book.entries)),
+              style: theme.textTheme.titleMedium,
+            ),
           ),
         ),
         Row(
@@ -133,14 +145,17 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ],
         ),
-        Row(
-          children: [
-            _total(tr('In', 'Masuk'), inSen, incomeColor),
-            _total(tr('Out', 'Keluar'), outSen, expenseColor),
-            _total(tr('End of month', 'Akhir bulan'), endOfMonth, null),
-          ],
+        box(
+          pad: const EdgeInsets.symmetric(vertical: 12),
+          Row(
+            children: [
+              _total(tr('In', 'Masuk'), inSen, incomeColor),
+              _total(tr('Out', 'Keluar'), outSen, expenseColor),
+              _total(tr('End of month', 'Akhir bulan'), endOfMonth, null),
+            ],
+          ),
         ),
-        const Divider(height: 16),
+        if (!sunk) const Divider(height: 16),
         if (lines.isEmpty)
           Padding(
             padding: const EdgeInsets.all(48),
@@ -148,20 +163,49 @@ class _AccountScreenState extends State<AccountScreen> {
               child: Text(tr('No entries this month', 'Tiada rekod bulan ini')),
             ),
           ),
-        for (final d in days.entries) ...[
-          Container(
-            color: theme.colorScheme.surfaceContainerHighest,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              children: [
-                Text('${d.key.day}', style: theme.textTheme.titleLarge),
-                const SizedBox(width: 8),
-                Text('${dayShort(d.key)}  ${d.key.month}.${d.key.year}'),
-              ],
+        for (final d in days.entries)
+          if (sunk)
+            box(
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Row(
+                      children: [
+                        Text('${d.key.day}', style: theme.textTheme.titleLarge),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${dayShort(d.key)}  ${d.key.month}.${d.key.year}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (var i = 0; i < d.value.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    _line(book, acc, d.value[i]),
+                  ],
+                  const SizedBox(height: 4),
+                ],
+              ),
+            )
+          else ...[
+            Container(
+              color: theme.colorScheme.surfaceContainerHighest,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(
+                children: [
+                  Text('${d.key.day}', style: theme.textTheme.titleLarge),
+                  const SizedBox(width: 8),
+                  Text('${dayShort(d.key)}  ${d.key.month}.${d.key.year}'),
+                ],
+              ),
             ),
-          ),
-          for (final l in d.value) _line(book, acc, l),
-        ],
+            for (final l in d.value) _line(book, acc, l),
+          ],
       ],
     );
   }
