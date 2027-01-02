@@ -65,8 +65,17 @@ class SettingsScreen extends StatelessWidget {
     // Slate: each section's rows sit in one sunk card, with thin lines
     // between. Wood: the plain list.
     final sunk = AppLook.of(context).sunken;
-    Widget group(List<Widget> rows) {
+    // Each section's icons take one colour from the palette, like the tool
+    // tiles on the home screen: purple, coral, orange.
+    Widget group(List<Widget> rows, {Color? tint}) {
       if (!sunk) return Column(children: rows);
+      final tinted = tint == null
+          ? rows
+          : [
+              for (final r in rows)
+                ListTileTheme.merge(iconColor: tint, child: r),
+            ];
+      rows = tinted;
       return SunkCard(
         margin: const EdgeInsets.symmetric(horizontal: 12),
         child: Column(
@@ -86,7 +95,7 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           head(tr('General', 'Umum')),
-          group([
+          group(tint: theme.colorScheme.primary, [
             ListTile(
               leading: const Icon(Icons.translate),
               title: Text(tr('Language', 'Bahasa')),
@@ -111,7 +120,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
           head('AkarCash'),
-          group([
+          group(tint: theme.colorScheme.secondary, [
             ListTile(
               leading: const Icon(Icons.cloud_sync_outlined),
               title: Text(tr('Cloud & Sync', 'Awan & Sync')),
@@ -165,7 +174,7 @@ class SettingsScreen extends StatelessWidget {
           ]),
           if (!kIsWeb) ...[
             head(tr('Diagnostics', 'Diagnostik')),
-            group([
+            group(tint: theme.colorScheme.tertiary, [
               ListTile(
                 leading: const Icon(Icons.outbox_outlined),
                 title: Text(
