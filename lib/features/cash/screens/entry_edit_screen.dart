@@ -1,5 +1,8 @@
 import '../logic/pattern.dart';
 import 'pattern_screen.dart';
+import 'items_screen.dart';
+import '../logic/shop_items.dart';
+import '../logic/amount_mask.dart';
 
 import 'dart:typed_data';
 
@@ -64,6 +67,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   String? _categoryId;
   String _sub = '';
   List<String> _files = [];
+  List<ShopItem> _items = []; // products bought (scanned or typed)
   String? _billId; // linked monthly bill, if any
 
   @override
@@ -87,6 +91,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           _note.text = e.note;
           _desc.text = e.description;
           _files = [...e.files];
+          _items = [...e.items];
           _billId = e.billId;
           if (widget.draft != null && book.accountById(e.accountId) == null) {
             _accountId = book.accounts.isEmpty ? null : book.accounts.first.id;
@@ -175,6 +180,7 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           note: _note.text.trim(),
           description: _desc.text.trim(),
           files: _files,
+          items: _type == EntryType.expense ? _items : const [],
           billId: isTransfer ? null : _billId,
           time: _time,
         ),
@@ -607,7 +613,33 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
           ),
         ),
       ),
-      // 6. Receipts (encrypted copies go to the cloud at the next sync)
+      // 6. Items bought: scan barcodes or type them (expenses only)
+      if (_type == EntryType.expense)
+        _Row(
+          label: tr('Items', 'Barang'),
+          value: _items.isEmpty
+              ? tr('Scan or add items', 'Imbas atau tambah barang')
+              : tr(
+                  '${_items.length} items · ${showRm(itemsTotal(_items))}',
+                  '${_items.length} barang · ${showRm(itemsTotal(_items))}',
+                ),
+          valueColor: _items.isEmpty ? hint : null,
+          icon: Icons.qr_code_scanner,
+          onTap: () async {
+            final r = await Navigator.push<List<ShopItem>>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ItemsScreen(
+                  items: _items,
+                  book: book,
+                  entrySen: parseRm(_amount.text),
+                ),
+              ),
+            );
+            if (r != null) setState(() => _items = r);
+          },
+        ),
+      // 7. Receipts (encrypted copies go to the cloud at the next sync)
       _Row(
         label: tr('Receipt', 'Resit'),
         value: tr('Add photo or file', 'Tambah gambar atau fail'),

@@ -137,6 +137,37 @@ class CashCategory {
   );
 }
 
+/// One product on a receipt, e.g. from a Lotus shop: its barcode (if
+/// scanned), name, how many, and the price for all of them.
+class ShopItem {
+  final String code; // barcode, '' when typed in without one
+  final String name;
+  final double qty;
+  final int priceSen; // total for this line (qty x unit price)
+  const ShopItem({
+    this.code = '',
+    required this.name,
+    this.qty = 1,
+    required this.priceSen,
+  });
+
+  int get unitSen => qty <= 0 ? priceSen : (priceSen / qty).round();
+
+  Map<String, dynamic> toJson() => {
+    if (code.isNotEmpty) 'c': code,
+    'n': name,
+    if (qty != 1) 'q': qty,
+    'p': priceSen,
+  };
+
+  factory ShopItem.fromJson(Map<String, dynamic> j) => ShopItem(
+    code: (j['c'] as String?) ?? '',
+    name: (j['n'] as String?) ?? '',
+    qty: (j['q'] as num?)?.toDouble() ?? 1,
+    priceSen: (j['p'] as num?)?.toInt() ?? 0,
+  );
+}
+
 /// One money record.
 /// - expense: money out of [accountId], in [categoryId] / [sub].
 /// - income: money into [accountId], in [categoryId] / [sub].
@@ -156,6 +187,9 @@ class CashEntry {
   /// "receipts" folder. Cloud upload of the files themselves comes later.
   final List<String> files;
 
+  /// Products bought (scanned barcodes or typed), for shops you track.
+  final List<ShopItem> items;
+
   /// Set when this entry pays a monthly bill (see [CashBill]).
   final String? billId;
   final DateTime time;
@@ -173,6 +207,7 @@ class CashEntry {
     this.note = '',
     this.description = '',
     this.files = const [],
+    this.items = const [],
     this.billId,
     required this.time,
     int? updatedAt,
@@ -203,6 +238,7 @@ class CashEntry {
     note: note,
     description: description,
     files: files,
+    items: items,
     billId: billId,
     time: time,
     deleted: true,
@@ -219,6 +255,7 @@ class CashEntry {
     if (note.isNotEmpty) 'note': note,
     if (description.isNotEmpty) 'desc': description,
     if (files.isNotEmpty) 'files': files,
+    if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
     if (billId != null) 'bill': billId,
     'time': time.toIso8601String(),
     'updated': updatedAt,
@@ -236,6 +273,10 @@ class CashEntry {
     note: (j['note'] as String?) ?? '',
     description: (j['desc'] as String?) ?? '',
     files: ((j['files'] as List?) ?? const []).cast<String>(),
+    items: [
+      for (final i in (j['items'] as List?) ?? const [])
+        ShopItem.fromJson((i as Map).cast<String, dynamic>()),
+    ],
     billId: j['bill'] as String?,
     time: DateTime.parse(j['time'] as String),
     updatedAt: (j['updated'] as int?) ?? 0,
