@@ -370,25 +370,22 @@ class _BillsScreenState extends State<BillsScreen> {
           title: Text(tr('Monthly payments found', 'Bayaran bulanan dijumpai')),
           content: SizedBox(
             width: double.maxFinite,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (var i = 0; i < found.length; i++)
-                  CheckboxListTile(
-                    value: picked.contains(i),
-                    onChanged: (v) =>
-                        setD(() => v! ? picked.add(i) : picked.remove(i)),
-                    title: Text(
-                      '${book.categoryById(found[i].categoryId)?.name ?? '?'} › ${found[i].sub}',
-                    ),
-                    subtitle: Text(
-                      '~${showRm(found[i].typicalSen)} · '
-                      '${tr('around day', 'sekitar hari')} ${found[i].typicalDay} · '
-                      '${found[i].months}/4 ${tr('months', 'bulan')}',
-                    ),
+            child: _sunkList(c, [
+              for (var i = 0; i < found.length; i++)
+                CheckboxListTile(
+                  value: picked.contains(i),
+                  onChanged: (v) =>
+                      setD(() => v! ? picked.add(i) : picked.remove(i)),
+                  title: Text(
+                    '${book.categoryById(found[i].categoryId)?.name ?? '?'} › ${found[i].sub}',
                   ),
-              ],
-            ),
+                  subtitle: Text(
+                    '~${showRm(found[i].typicalSen)} · '
+                    '${tr('around day', 'sekitar hari')} ${found[i].typicalDay} · '
+                    '${found[i].months}/4 ${tr('months', 'bulan')}',
+                  ),
+                ),
+            ]),
           ),
           actions: [
             TextButton(
@@ -422,6 +419,26 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 }
 
+/// A short scrolling list: in a sunk card with thin lines between rows in
+/// Slate, a plain list in Wood.
+Widget _sunkList(BuildContext context, List<Widget> rows) {
+  if (!AppLook.of(context).sunken) {
+    return ListView(shrinkWrap: true, children: rows);
+  }
+  return SunkCard(
+    margin: EdgeInsets.zero,
+    child: ListView(
+      shrinkWrap: true,
+      children: [
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+          rows[i],
+        ],
+      ],
+    ),
+  );
+}
+
 /// Bottom sheet to add or edit one bill.
 class _BillForm extends StatefulWidget {
   final CashBook book;
@@ -433,6 +450,30 @@ class _BillForm extends StatefulWidget {
 }
 
 class _BillFormState extends State<_BillForm> {
+  /// Slate: the fields sit in one sunk card with room between them (filled
+  /// boxes would touch otherwise). Wood: as before.
+  List<Widget> _fieldsBox(BuildContext context, List<Widget> fields) {
+    if (!AppLook.of(context).sunken) return fields;
+    return [
+      const SizedBox(height: 12),
+      SunkCard(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < fields.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                fields[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
   late final _name = TextEditingController(text: widget.bill?.name ?? '');
   late final _amount = TextEditingController(
     text: (widget.bill?.amountSen ?? 0) > 0
@@ -520,88 +561,90 @@ class _BillFormState extends State<_BillForm> {
                   : tr('Edit monthly payment', 'Ubah bayaran bulanan'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            TextField(
-              controller: _name,
-              decoration: InputDecoration(
-                labelText: tr('Name, e.g. TNB', 'Nama, cth. TNB'),
-              ),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: cats.any((c) => c.id == _categoryId)
-                  ? _categoryId
-                  : null,
-              decoration: InputDecoration(
-                labelText: tr('Category', 'Kategori'),
-              ),
-              items: [
-                for (final c in cats)
-                  DropdownMenuItem(
-                    value: c.id,
-                    child: Text('${c.emoji} ${c.name}'),
-                  ),
-              ],
-              onChanged: (v) => setState(() {
-                _categoryId = v;
-                _sub = '';
-              }),
-            ),
-            if (cat != null && cat.subs.isNotEmpty)
-              DropdownButtonFormField<String>(
-                key: ValueKey(cat.id),
-                initialValue: cat.subs.contains(_sub) ? _sub : '',
+            ..._fieldsBox(context, [
+              TextField(
+                controller: _name,
                 decoration: InputDecoration(
-                  labelText: tr('Subcategory', 'Subkategori'),
+                  labelText: tr('Name, e.g. TNB', 'Nama, cth. TNB'),
+                ),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: cats.any((c) => c.id == _categoryId)
+                    ? _categoryId
+                    : null,
+                decoration: InputDecoration(
+                  labelText: tr('Category', 'Kategori'),
                 ),
                 items: [
-                  DropdownMenuItem(
-                    value: '',
-                    child: Text(tr('(none)', '(tiada)')),
-                  ),
-                  for (final s in cat.subs)
-                    DropdownMenuItem(value: s, child: Text(s)),
+                  for (final c in cats)
+                    DropdownMenuItem(
+                      value: c.id,
+                      child: Text('${c.emoji} ${c.name}'),
+                    ),
                 ],
-                onChanged: (v) => setState(() => _sub = v ?? ''),
+                onChanged: (v) => setState(() {
+                  _categoryId = v;
+                  _sub = '';
+                }),
               ),
-            TextField(
-              controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: tr(
-                  'Usual amount (empty = varies)',
-                  'Jumlah biasa (kosong = berubah)',
+              if (cat != null && cat.subs.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  key: ValueKey(cat.id),
+                  initialValue: cat.subs.contains(_sub) ? _sub : '',
+                  decoration: InputDecoration(
+                    labelText: tr('Subcategory', 'Subkategori'),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(tr('(none)', '(tiada)')),
+                    ),
+                    for (final s in cat.subs)
+                      DropdownMenuItem(value: s, child: Text(s)),
+                  ],
+                  onChanged: (v) => setState(() => _sub = v ?? ''),
                 ),
-                prefixText: 'RM ',
-              ),
-            ),
-            DropdownButtonFormField<int>(
-              initialValue: _dueDay,
-              decoration: InputDecoration(
-                labelText: tr(
-                  'Due day of the month',
-                  'Hari tarikh akhir setiap bulan',
+              TextField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: tr(
+                    'Usual amount (empty = varies)',
+                    'Jumlah biasa (kosong = berubah)',
+                  ),
+                  prefixText: 'RM ',
                 ),
               ),
-              items: [
-                for (var d = 1; d <= 31; d++)
-                  DropdownMenuItem(value: d, child: Text('$d')),
-              ],
-              onChanged: (v) => setState(() => _dueDay = v ?? 1),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: book.accounts.any((a) => a.id == _accountId)
-                  ? _accountId
-                  : null,
-              decoration: InputDecoration(
-                labelText: tr('Pay from (optional)', 'Bayar dari (pilihan)'),
+              DropdownButtonFormField<int>(
+                initialValue: _dueDay,
+                decoration: InputDecoration(
+                  labelText: tr(
+                    'Due day of the month',
+                    'Hari tarikh akhir setiap bulan',
+                  ),
+                ),
+                items: [
+                  for (var d = 1; d <= 31; d++)
+                    DropdownMenuItem(value: d, child: Text('$d')),
+                ],
+                onChanged: (v) => setState(() => _dueDay = v ?? 1),
               ),
-              items: [
-                for (final a in book.accounts)
-                  DropdownMenuItem(value: a.id, child: Text(a.name)),
-              ],
-              onChanged: (v) => setState(() => _accountId = v),
-            ),
+              DropdownButtonFormField<String>(
+                initialValue: book.accounts.any((a) => a.id == _accountId)
+                    ? _accountId
+                    : null,
+                decoration: InputDecoration(
+                  labelText: tr('Pay from (optional)', 'Bayar dari (pilihan)'),
+                ),
+                items: [
+                  for (final a in book.accounts)
+                    DropdownMenuItem(value: a.id, child: Text(a.name)),
+                ],
+                onChanged: (v) => setState(() => _accountId = v),
+              ),
+            ]),
             if (_error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
