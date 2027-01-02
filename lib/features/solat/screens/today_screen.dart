@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 import '../data/zones.dart';
 import '../logic/next_prayer.dart';
 import '../models/prayer_day.dart';
@@ -331,6 +332,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final zone = zoneByCode(_zone!);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final look = AppLook.of(context);
 
     return RefreshIndicator(
       onRefresh: () => _load(force: true),
@@ -338,20 +340,36 @@ class _TodayScreenState extends State<TodayScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // ---- Header: date, hijri, area ----
-          Text(longDate(_now), style: theme.textTheme.titleLarge),
-          Text(hijriText(today.hijri), style: theme.textTheme.titleMedium),
+          Text(
+            longDate(_now),
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            hijriText(today.hijri),
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: look.sunken ? scheme.primary : null,
+            ),
+          ),
           if (zone != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${zone.code} • ${zone.areas}',
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           const SizedBox(height: 16),
 
           // ---- Next prayer card ----
-          if (next != null)
+          // Slate: a sunk card with a ring showing how much of the time
+          // since the last prayer has passed. Wood: the original card.
+          if (next != null && look.rings)
+            _nextRingCard(context, today, next)
+          else if (next != null)
             Card(
               color: scheme.primaryContainer,
               child: Padding(
@@ -379,18 +397,35 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           const SizedBox(height: 8),
 
-          // ---- Today's list ----
-          _row(context, 'Imsak', today.imsak, minor: true),
-          for (final e in today.fivePrayers.entries) ...[
-            _row(
-              context,
-              e.key,
-              e.value,
-              highlight: next != null && next.time == e.value,
+          // ---- Today's list (grouped in one sunk card on Slate) ----
+          SunkCard(
+            margin: look.sunken
+                ? const EdgeInsets.symmetric(vertical: 4)
+                : EdgeInsets.zero,
+            child: Padding(
+              padding: EdgeInsets.all(look.sunken ? 6 : 0),
+              child: Column(
+                children: [
+                  _row(context, 'Imsak', today.imsak, minor: true),
+                  for (final e in today.fivePrayers.entries) ...[
+                    _row(
+                      context,
+                      e.key,
+                      e.value,
+                      highlight: next != null && next.time == e.value,
+                    ),
+                    if (e.value == today.fajr)
+                      _row(
+                        context,
+                        tr('Sunrise', 'Syuruk'),
+                        today.syuruk,
+                        minor: true,
+                      ),
+                  ],
+                ],
+              ),
             ),
-            if (e.value == today.fajr)
-              _row(context, tr('Sunrise', 'Syuruk'), today.syuruk, minor: true),
-          ],
+          ),
 
           // ---- Data source note ----
           if (_info != null)
@@ -414,6 +449,62 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  /// Next prayer in a sunk card: name and countdown on the left, a ring on
+  /// the right filling up from the last prayer (or midnight) to the next.
+  Widget _nextRingCard(BuildContext context, PrayerDay today, NextPrayer next) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final times = [
+      today.fajr,
+      today.syuruk,
+      ...today.fivePrayers.values.skip(1),
+    ]..sort();
+    final before = times.where((t) => !t.isAfter(_now)).toList();
+    final from = before.isEmpty ? today.date : before.last;
+    final span = next.time.difference(from).inSeconds;
+    final done = span <= 0
+        ? 0.0
+        : (_now.difference(from).inSeconds / span).clamp(0.0, 1.0);
+    return SunkCard(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Next prayer', 'Waktu seterusnya'),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    next.name,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    tr('in %s', 'dalam %s').replaceFirst(
+                      '%s',
+                      countdownText(next.time.difference(_now)),
+                    ),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            ProgressRing(value: done, center: hhmm(next.time), size: 96),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// One prayer row. [minor] = Imsak/Syuruk (not prayers, shown smaller).
   Widget _row(
     BuildContext context,
@@ -423,17 +514,26 @@ class _TodayScreenState extends State<TodayScreen> {
     bool minor = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final look = AppLook.of(context);
+    // Slate: the next prayer is a purple pill with white text (like the
+    // widget). Wood: a soft highlight.
+    final pill = highlight && look.sunken;
     final style = minor
         ? TextStyle(color: scheme.onSurfaceVariant)
         : TextStyle(
             fontSize: 18,
             fontWeight: highlight ? FontWeight.bold : FontWeight.normal,
+            color: pill ? look.pillText : null,
           );
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
-        color: highlight ? scheme.secondaryContainer : null,
-        borderRadius: BorderRadius.circular(12),
+        color: pill
+            ? look.pillFill
+            : highlight
+            ? scheme.secondaryContainer
+            : null,
+        borderRadius: BorderRadius.circular(pill ? 16 : 12),
       ),
       child: ListTile(
         dense: minor,

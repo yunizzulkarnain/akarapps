@@ -1,4 +1,5 @@
 import '../../../app/lang.dart';
+import '../../../app/look.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -35,25 +36,41 @@ class _ZonePickerScreenState extends State<ZonePickerScreen> {
         )
         .toList();
 
-    // Build the list: a state header, then its zones.
+    // Build the list: a purple state header, then its zones grouped in one
+    // card (sunk into the page in the Slate look).
+    final theme = Theme.of(context);
     final rows = <Widget>[];
-    String? lastState;
+    final byState = <String, List<Widget>>{};
     for (final z in matches) {
-      if (z.state != lastState) {
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text(z.state, style: Theme.of(context).textTheme.titleSmall),
-          ),
-        );
-        lastState = z.state;
-      }
+      byState
+          .putIfAbsent(z.state, () => [])
+          .add(
+            ListTile(
+              title: Text(z.areas),
+              subtitle: Text(z.code),
+              trailing: z.code == widget.current
+                  ? Icon(Icons.check, color: theme.colorScheme.primary)
+                  : null,
+              onTap: () => Navigator.pop(context, z.code),
+            ),
+          );
+    }
+    for (final e in byState.entries) {
       rows.add(
-        ListTile(
-          title: Text(z.areas),
-          subtitle: Text(z.code),
-          trailing: z.code == widget.current ? const Icon(Icons.check) : null,
-          onTap: () => Navigator.pop(context, z.code),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            e.key,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+      );
+      rows.add(
+        SunkCard(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          child: Column(children: e.value),
         ),
       );
     }
@@ -71,27 +88,34 @@ class _ZonePickerScreenState extends State<ZonePickerScreen> {
                   'Search area, state or code',
                   'Cari kawasan, negeri atau kod',
                 ),
-                border: OutlineInputBorder(),
               ),
               onChanged: (v) => setState(() => _query = v.trim()),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.my_location),
-            title: Text(tr('Use current location', 'Guna lokasi semasa')),
-            subtitle: Text(
-              tr(
-                'Zone and town name from the phone location',
-                'Zon dan nama bandar ikut lokasi telefon',
+          SunkCard(
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            child: ListTile(
+              leading: Icon(
+                Icons.my_location,
+                color: theme.colorScheme.tertiary,
               ),
+              title: Text(tr('Use current location', 'Guna lokasi semasa')),
+              subtitle: Text(
+                tr(
+                  'Zone and town name from the phone location',
+                  'Zon dan nama bandar ikut lokasi telefon',
+                ),
+              ),
+              onTap: () => Navigator.pop(context, ZonePickerScreen.useLocation),
             ),
-            onTap: () => Navigator.pop(context, ZonePickerScreen.useLocation),
           ),
-          const Divider(height: 1),
           Expanded(
             child: rows.isEmpty
                 ? Center(child: Text(tr('No zone found', 'Tiada zon dijumpai')))
-                : ListView(children: rows),
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: rows,
+                  ),
           ),
         ],
       ),
