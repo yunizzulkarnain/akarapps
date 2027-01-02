@@ -40,7 +40,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Prayer Times"
-            android:textColor="@color/widget_text_dim"
+            android:textColor="@color/widget_accent"
             android:textSize="10sp" />
         <!-- TextClock updates itself every minute; no app code needed. -->
         <TextClock
