@@ -108,11 +108,11 @@ class PrayerNotifications {
     return true;
   }
 
-  /// Removes scheduled prayer reminders only (bill reminders use ids from
-  /// 900000000 up and stay).
+  /// Removes scheduled prayer reminders only (receipt and bill reminders
+  /// use ids from 800000000 up and stay).
   static Future<void> _cancelOurs() async {
     for (final p in await _plugin.pendingNotificationRequests()) {
-      if (p.id < 900000000) await _plugin.cancel(id: p.id);
+      if (p.id < 800000000) await _plugin.cancel(id: p.id);
     }
   }
 

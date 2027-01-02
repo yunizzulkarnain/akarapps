@@ -65,7 +65,9 @@ final modules = <AppModule>[
     Icons.account_balance_wallet,
     (_) => const CashHomeScreen(),
     // Widget quick-add buttons: akarapps://cash/add?cat=<category id>
-    linkBuilder: (link) => link.path == '/bills'
+    linkBuilder: (link) => link.path == '/entry'
+        ? EntryByIdScreen(id: link.queryParameters['id'] ?? '')
+        : link.path == '/bills'
         ? BillsScreen(month: DateTime.now())
         : link.path == '/add'
         ? EntryEditScreen(presetCategoryId: link.queryParameters['cat'])

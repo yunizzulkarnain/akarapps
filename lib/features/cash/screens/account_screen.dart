@@ -9,6 +9,7 @@ import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor, incomeColor;
 import 'entry_edit_screen.dart';
+import 'no_receipt_mark.dart';
 
 /// One account's transactions, month by month: money in and out, and the
 /// balance after each entry (like a bank passbook). Pops 'edit' when the
@@ -241,7 +242,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final inMoney = l.signedSen > 0;
     return ListTile(
       dense: true,
-      title: Text(title),
+      title: EntryTitle(title, e),
       subtitle: e.note.isEmpty ? null : Text(e.note),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/cash/cloud/cash_inbox.dart';
 import '../features/cash/screens/cloud_screen.dart';
 import '../features/cash/screens/import_screen.dart';
+import '../features/cash/services/receipt_reminders.dart';
 import 'about_screen.dart';
 import 'app_theme.dart';
 import 'crash_report.dart';
@@ -132,6 +133,22 @@ class SettingsScreen extends StatelessWidget {
               ),
               onTap: () => _go(context, const CloudScreen()),
             ),
+            ValueListenableBuilder(
+              valueListenable: ReceiptReminders.words,
+              builder: (context, words, _) => ListTile(
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: Text(tr('Receipts to keep', 'Resit untuk disimpan')),
+                subtitle: Text(
+                  words.isEmpty
+                      ? tr('Off', 'Tutup')
+                      : tr(
+                          'Ask for a photo when it says: ${words.join(', ')}',
+                          'Minta gambar bila ia sebut: ${words.join(', ')}',
+                        ),
+                ),
+                onTap: () => _editReceiptWords(context, words),
+              ),
+            ),
             ListTile(
               leading: const Icon(Icons.upload_file),
               title: Text(
@@ -240,6 +257,46 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Which shops need a receipt photo: words looked for in the note,
+  /// description and subcategory. Empty turns it off.
+  Future<void> _editReceiptWords(
+    BuildContext context,
+    List<String> words,
+  ) async {
+    final c = TextEditingController(text: words.join(', '));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr('Receipts to keep', 'Resit untuk disimpan')),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: tr(
+              'Words, separated by commas',
+              'Perkataan, pisah dengan koma',
+            ),
+            helperText: tr(
+              'Looked for in the note and subcategory, e.g. lotus. Empty = off.',
+              'Dicari dalam nota dan subkategori, cth. lotus. Kosong = tutup.',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: Text(tr('Cancel', 'Batal')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(tr('Save', 'Simpan')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await ReceiptReminders.setWords(c.text);
   }
 
   Future<void> _testCrash(BuildContext context, String method) async {

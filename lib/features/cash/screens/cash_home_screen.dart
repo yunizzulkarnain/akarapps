@@ -9,6 +9,7 @@ import '../logic/amount_mask.dart';
 import '../logic/money.dart';
 import '../models/cash_models.dart';
 import '../services/cash_book.dart';
+import '../services/receipt_reminders.dart';
 import '../../../app/app_theme.dart';
 import '../../../app/look.dart';
 import '../../../app/settings_screen.dart';
@@ -19,6 +20,7 @@ import 'accounts_screen.dart';
 import 'categories_screen.dart';
 import 'cloud_screen.dart';
 import 'entry_edit_screen.dart';
+import 'no_receipt_mark.dart';
 import 'bills_screen.dart';
 import 'stats_screen.dart';
 
@@ -171,7 +173,11 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
           // Redraw after any save: here, from the widget, or from sync.
           : ListenableBuilder(
               // Data changes and the eye button redraw only this list.
-              listenable: Listenable.merge([book.changes, AmountMask.hidden]),
+              listenable: Listenable.merge([
+                book.changes,
+                AmountMask.hidden,
+                ReceiptReminders.words,
+              ]),
               builder: (context, _) => _body(book),
             ),
     );
@@ -419,9 +425,10 @@ class _CashHomeScreenState extends State<CashHomeScreen> {
         : null;
     return ListTile(
       dense: true,
-      title: Text(
+      title: EntryTitle(
         '${e.sub.isEmpty ? title : '$title · ${e.sub}'}'
         '${e.files.isEmpty ? '' : '  📎'}',
+        e,
       ),
       subtitle: Text(e.note.isEmpty ? where : '${e.note}\n$where'),
       isThreeLine: e.note.isNotEmpty,

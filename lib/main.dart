@@ -17,11 +17,13 @@ import 'features/cash/cloud/cash_cloud.dart';
 import 'features/cash/logic/amount_mask.dart';
 import 'features/cash/services/bill_notifications.dart';
 import 'features/cash/services/cash_book.dart';
+import 'features/cash/services/receipt_reminders.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.load();
   await AppTheme.load();
+  await ReceiptReminders.load();
   await AmountMask.load();
   if (!kIsWeb) await _startCrashReports();
   // Background work for all modules (Android only); no need to wait.
@@ -31,6 +33,10 @@ Future<void> main() async {
   // so a quick add from the home screen widget reaches the cloud too.
   CashBook.open().then(CashCloud.instance.attach).catchError((_) {});
   // Reminders for monthly payments (if turned on in Monthly payments).
+  // "Snap the receipt" for shops like Lotus (Settings › Receipts to keep).
+  if (!kIsWeb) {
+    CashBook.open().then(ReceiptReminders.watch).catchError((_) {});
+  }
   if (!kIsWeb) CashBook.open().then(BillNotifications.watch).catchError((_) {});
   // Send crash reports saved last time (needs AkarCash sign-in).
   if (!kIsWeb) CrashReport.upload();

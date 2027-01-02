@@ -639,6 +639,32 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   }
 }
 
+/// Opens an entry by its id (from a notification): loads the book, then
+/// shows the entry, or a note if it was deleted.
+class EntryByIdScreen extends StatelessWidget {
+  final String id;
+  const EntryByIdScreen({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<CashBook>(
+    future: CashBook.open(),
+    builder: (context, snap) {
+      final book = snap.data;
+      if (book == null) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      final e = book.entries.where((e) => e.id == id).firstOrNull;
+      if (e == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: Center(child: Text(tr('Entry not found', 'Rekod tiada'))),
+        );
+      }
+      return EntryEditScreen(entry: e);
+    },
+  );
+}
+
 /// Lines between form rows: faint inside Slate's sunk card, normal in Wood.
 Color _lineColor(BuildContext context) => AppLook.of(context).sunken
     ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07)

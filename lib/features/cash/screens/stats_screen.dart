@@ -14,6 +14,7 @@ import '../models/cash_models.dart';
 import '../services/cash_book.dart';
 import 'cash_home_screen.dart' show expenseColor, incomeColor;
 import 'entry_edit_screen.dart';
+import 'no_receipt_mark.dart';
 import 'pattern_screen.dart';
 import 'ai_chat_screen.dart';
 
@@ -577,7 +578,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final t = e.time;
     return ListTile(
       dense: true,
-      title: Text(title),
+      title: EntryTitle(title, e),
       subtitle: Text(
         '${t.day}/${t.month}/${t.year} · ${book.accountById(e.accountId)?.name ?? '?'}'
         '${e.note.isEmpty ? '' : '\n${e.note}'}',
