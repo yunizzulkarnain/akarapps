@@ -438,10 +438,32 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
             ),
       body: book == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: _rows(book),
-            ),
+          : _form(book),
+    );
+  }
+
+  /// Slate: the Expense/Income/Transfer tabs on top, then every field in
+  /// one sunk card. Wood: the plain list.
+  Widget _form(CashBook book) {
+    final rows = _rows(book);
+    if (!AppLook.of(context).sunken) {
+      return ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: rows,
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        rows.first,
+        SunkCard(
+          margin: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(children: rows.sublist(1)),
+          ),
+        ),
+      ],
     );
   }
 
@@ -617,6 +639,11 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   }
 }
 
+/// Lines between form rows: faint inside Slate's sunk card, normal in Wood.
+Color _lineColor(BuildContext context) => AppLook.of(context).sunken
+    ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07)
+    : Theme.of(context).dividerColor;
+
 /// One tappable row: label on the left, value on the right.
 class _Row extends StatelessWidget {
   final String label;
@@ -640,7 +667,7 @@ class _Row extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: theme.dividerColor)),
+          border: Border(bottom: BorderSide(color: _lineColor(context))),
         ),
         child: Row(
           children: [
@@ -674,7 +701,7 @@ class _FieldRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+        border: Border(bottom: BorderSide(color: _lineColor(context))),
       ),
       child: Row(
         children: [
