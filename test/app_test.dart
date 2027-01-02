@@ -40,7 +40,13 @@ void main() {
         .split('|')
         .last
         .trim();
-    final words = first.split(' ').take(3).join(' ');
+    // The module before ':' is shown as a separate tag, so look for the
+    // words after it.
+    final colon = first.indexOf(':');
+    final text = colon > 0 && colon < 24
+        ? first.substring(colon + 1).trim()
+        : first;
+    final words = text.split(' ').take(3).join(' ');
     expect(find.textContaining(words), findsWidgets);
   });
 }
